@@ -25,6 +25,7 @@
   - `DirectHit`（直接招式／落雷命中）：依正常受擊、硬直或擊退結算（包含蓄力與前搖期間受擊亦會被打斷）。
   - `PeriodicField`（3D 場域陣紋／持續 DOT）：僅結算扣血與減益，**不觸發受擊打斷**，避免角色在領域內無限硬直抽搐。
 - **輸入緩衝與取消窗口**：`ActionCombatSystem` 支援短時間輸入緩衝（Input Buffer）與後搖階段（`Recovery`）的純位移閃避取消窗口（Dodge Cancel Window），維持無 I-Frames / 無霸體下的動作流暢度。
+- **全攻擊中心距離傷害衰減（Universal Center-Distance Falloff）**：**所有跟攻擊有關的命中判定**（包含普攻、瞬發寶術、蓄力攻擊與過載攻擊），實際傷害皆依**命中點距離該次 Hitbox 中心的距離**進行衰減——**距離碰撞箱中心越遠，受到的傷害越低**。
 - **3D 場域陣紋佈置**：玩家可在 3D 戰場地面即時落點佈陣，生成可視化立體結界，對範圍內敵人產生減速、破甲或持續傷害。
 
 ### 4. `TechniqueSO` 成長與蓄力規則
@@ -32,8 +33,8 @@
   - 前搖時間（`Windup`）、後搖時間（`Recovery`）、靈力消耗（`QiCost`）、冷卻時間（`Cooldown`）隨修為境界或招式熟練度提升逐步降低（設有最低下限 Floor）。
 - **蓄力雙刃劍機制**：
   - 判定窗口（`ActiveWindow`）、Hitbox 尺寸（`HitboxSize`）、靈力消耗（`QiCost`）隨蓄力時間長度增加。
-  - **過載懲罰（失去精準瞄準＋中心衰減）**：蓄力時間超過設定閾值（`overchargeThreshold`）後，攻擊會**失去精準瞄準點**，改為在與超時幅度對應的一定範圍內隨機偏移的不準確攻擊（並在 HUD 蓄力條標示警戒線）。
-  - **碰撞與傷害衰減結算**：只要偏移後的 3D Hitbox 實際碰撞到目標 Hurtbox **依然算作命中**；但實際傷害依**命中點距離 Hitbox 中心的距離**進行衰減——**距離碰撞箱中心越遠，受到的傷害越低**。
+  - **過載懲罰（失去精準瞄準）**：蓄力時間超過設定閾值（`overchargeThreshold`）後，攻擊會**失去精準瞄準點**，改為在與超時幅度對應的一定範圍內隨機偏移的不準確攻擊（並在 HUD 蓄力條標示警戒線）。
+  - **碰撞與衰減結算**：只要偏移後的 3D Hitbox 實際碰撞到目標 Hurtbox **依然算作命中**，並套用全攻擊通用的**中心距離傷害衰減**（因偏移導致目標更常落在 Hitbox 邊緣，實際傷害隨之降低）。
 
 ### 5. 三法修煉、3D 渡劫與硬核輪迴
 - **隨機開局與三法同修**：出身與體質於開局完全隨機，修為從零開始；可同修**亂古法**、**秘境法**、**進化路**。
@@ -92,7 +93,7 @@
    - `InventorySystem`：統一管理法寶、消耗品、突破資源、陣紋媒介與 3D 掉落物拾取，供 `ConditionEvaluator` 查詢解封條件。
    - `CultivationSystem`：三法修煉、破境模式結算、道基純度/雜質與輪迴法門掌握度。
    - `ProficiencySystem`：追蹤招式熟練度並發布升級事件。
-   - `ActionCombatSystem`：即時狀態機（`Idle` / `Charging` / `Windup` / `Active` / `Recovery` / `Staggered`），含輸入緩衝與後搖閃避取消窗口；處理無 I-Frames / 無霸體的 `DirectHit` 打斷與 `PeriodicField` DOT 分流、依 `HitReport` 回報的「目標與 Hitbox 中心距離」計算過載衰減傷害，以及 3D 場域陣紋領域效果。
+   - `ActionCombatSystem`：即時狀態機（`Idle` / `Charging` / `Windup` / `Active` / `Recovery` / `Staggered`），含輸入緩衝與後搖閃避取消窗口；處理無 I-Frames / 無霸體的 `DirectHit` 打斷與 `PeriodicField` DOT 分流、對**所有攻擊**依 `HitReport` 回報的「命中點與 Hitbox 中心距離比例」計算中心距離衰減傷害，以及 3D 場域陣紋領域效果。
    - `EnemyAiSystem`：即時怪物與至尊行為狀態機（索敵、前搖預警、受擊硬直中斷）。
    - `TribulationSystem`：生成 3D 渡劫落雷座標序列、波次間隔與傷害。
    - `SamsaraSystem`：監聽死亡事件，判定輪迴法門是否 100% 修成，寫入 `SamsaraPending` 並執行轉世繼承過濾與封印標記／解除，同時發布 `OnSamsaraReset` 清理舊世殘留。
@@ -102,7 +103,7 @@
    - `EntityActorTag`（及 `HurtboxTarget`）：掛載於 3D 角色／怪物上，暴露 `EntityId` 作為物理與邏輯的唯一橋接。
    - `ThirdPersonCameraRig`：封裝 Cinemachine FreeLook / Orbital 自由視角、防穿牆 Collider 與目標鎖定。
    - `CharacterMotor`：基於 `CharacterController` 的相機相對移動、純空間位移閃避、高階御空飛行。
-   - `HitboxDriver`：依 `ResolvedTechniqueStats` 動態啟閉 Collider／範圍檢測；若處於蓄力過載，依偏移半徑於目標點周圍產生不準確落點／方向偏移，碰撞成立後計算「命中點至 Hitbox 中心的距離比例」並連同 `AttackerId`/`TargetId` 與 `DamageNature` 上報 `HitReport`，本身不計算傷害。
+   - `HitboxDriver`：依 `ResolvedTechniqueStats` 動態啟閉 Collider／範圍檢測；若處於蓄力過載，依偏移半徑於目標點周圍產生不準確落點／方向偏移；**所有攻擊**碰撞成立後皆計算「命中點至 Hitbox 中心的距離比例」並連同 `AttackerId`/`TargetId` 與 `DamageNature` 上報 `HitReport`，本身不計算傷害。
    - `InputIntentAdapter`：將 Unity New Input System 轉為 `MoveIntent`、`DodgeIntent`、`ChargeStartIntent`、`ChargeReleaseIntent`、`PlaceFormationIntent`。
    - `WorldSceneStreamer`：管理 Persistent 核心場景與大荒／北斗／崑崙場景的 Additive 非同步載入，並於 `OnSamsaraReset` 時重置場景與實體。
 
