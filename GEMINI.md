@@ -21,7 +21,10 @@
 
 ### 3. 即時動作戰鬥鐵則（Combat Rules）
 - **無被動無敵幀（No Passive I-Frames）**：閃避與身法純粹依靠**真實 3D 空間位移**脫離攻擊 Hitbox 範圍，不存在閃避期間自動免疫傷害的機制。
-- **無霸體狀態（No Super Armor）**：所有角色與敵人皆無強制無視受擊打斷的霸體狀態；命中即依正常受擊、硬直或擊退結算（包含蓄力期間受擊亦會被打斷）。抵禦傷害必須依賴走位、格擋或法寶主動護盾。
+- **無霸體狀態（No Super Armor）**：所有角色與敵人皆無強制無視受擊打斷的霸體狀態。在 `HitReport` 中區分 **`DamageNature`**：
+  - `DirectHit`（直接招式／落雷命中）：依正常受擊、硬直或擊退結算（包含蓄力與前搖期間受擊亦會被打斷）。
+  - `PeriodicField`（3D 場域陣紋／持續 DOT）：僅結算扣血與減益，**不觸發受擊打斷**，避免角色在領域內無限硬直抽搐。
+- **輸入緩衝與取消窗口**：`ActionCombatSystem` 支援短時間輸入緩衝（Input Buffer）與後搖階段（`Recovery`）的純位移閃避取消窗口（Dodge Cancel Window），維持無 I-Frames / 無霸體下的動作流暢度。
 - **3D 場域陣紋佈置**：玩家可在 3D 戰場地面即時落點佈陣，生成可視化立體結界，對範圍內敵人產生減速、破甲或持續傷害。
 
 ### 4. `TechniqueSO` 成長與蓄力規則
@@ -29,7 +32,8 @@
   - 前搖時間（`Windup`）、後搖時間（`Recovery`）、靈力消耗（`QiCost`）、冷卻時間（`Cooldown`）隨修為境界或招式熟練度提升逐步降低（設有最低下限 Floor）。
 - **蓄力雙刃劍機制**：
   - 判定窗口（`ActiveWindow`）、Hitbox 尺寸（`HitboxSize`）、靈力消耗（`QiCost`）隨蓄力時間長度增加。
-  - **過載懲罰**：蓄力時間超過設定閾值（`overchargeThreshold`）後，**命中率（`AccuracyRate`）開始隨超時幅度下降**，並在 HUD 蓄力條標示警戒線。
+  - **過載懲罰（失去精準瞄準＋中心衰減）**：蓄力時間超過設定閾值（`overchargeThreshold`）後，攻擊會**失去精準瞄準點**，改為在與超時幅度對應的一定範圍內隨機偏移的不準確攻擊（並在 HUD 蓄力條標示警戒線）。
+  - **碰撞與傷害衰減結算**：只要偏移後的 3D Hitbox 實際碰撞到目標 Hurtbox **依然算作命中**；但實際傷害依**命中點距離 Hitbox 中心的距離**進行衰減——**距離碰撞箱中心越遠，受到的傷害越低**。
 
 ### 5. 三法修煉、3D 渡劫與硬核輪迴
 - **隨機開局與三法同修**：出身與體質於開局完全隨機，修為從零開始；可同修**亂古法**、**秘境法**、**進化路**。
@@ -68,34 +72,39 @@
 ### 各層模組詳細職責
 
 1. **`ShroudedRuins.Data`（純資料資產・無邏輯）**
+   - 所有 `ScriptableObject` 皆須配置不可變的唯一 `string Id`（禁止依賴 Unity `InstanceID` 存檔）。
    - `OriginSO`、`ConstitutionSO`、`CultivationPathSO`
-   - `TechniqueSO`（含 `BaseParams`、`MasteryScalingConfig` 衰減曲線、`ChargeConfig` 與 `overchargeThreshold`、`ReincarnationAidCondition`）
-   - `TreasureSO`、`WorldNodeSO`、`EnemySO`、`KarmaEventSO`
+   - `TechniqueSO`（含 `BaseParams`、`MasteryScalingConfig` 衰減曲線、`ChargeConfig` 與 `overchargeThreshold`／偏移半徑／中心距離傷害衰減曲線、`ReincarnationAidCondition`）
+   - `TreasureSO`、`ItemSO`（精血、源石、花粉、陣紋媒介、丹藥）、`WorldNodeSO`、`EnemySO`、`KarmaEventSO`
 
 2. **`ShroudedRuins.Core`（純 C# 核心底座・不依賴場景）**
+   - `EntityId`：強型別邏輯實體識別碼，用於連結 `Systems` 與 `Engine` 物理物件。
+   - `GameClock`：統一時鐘服務（區分可暫停的 `CombatTime` 與推進壽元的 `WorldLifespan`），禁止各系統直接呼叫 `Time.deltaTime`。
    - `EventBus`：強型別發布／訂閱事件匯流排，切斷同層系統直接耦合。
    - `GameStateStore`：單一真相來源，提供唯讀狀態快照給表現層。
    - `ModifierPipeline`：統一計算體質、極境、道基純度/雜質、法寶與場域的數值加成與減傷。
    - `ConditionEvaluator`：統一評估「待條件解封」與奇遇觸發條件。
-   - `TechniqueParamResolver`：無狀態計算器，依 `TechniqueSO` + 當前修為 + 熟練度 + 蓄力時間輸出 `ResolvedTechniqueStats`（前後搖、消耗、冷卻、Hitbox 尺寸、判定窗口、命中率與過載旗標）。
-   - `SaveSystem`：雙層 JSON 存檔分離（`RunSave.json` 當世進度 / `SamsaraSave.json` 輪迴跨世繼承資料）。
+   - `TechniqueParamResolver`：無狀態計算器，依 `TechniqueSO` + 當前修為 + 熟練度 + 蓄力時間輸出 `ResolvedTechniqueStats`（前後搖、消耗、冷卻、Hitbox 尺寸、判定窗口、過載旗標、過載偏移半徑與中心距離衰減曲線）。
+   - `SaveSystem`：雙層 JSON 存檔分離（`RunSave.json` 當世進度 / `SamsaraSave.json` 輪迴跨世繼承資料與 `SamsaraPending` 斷線保護旗標）。
 
 3. **`ShroudedRuins.Systems`（純 C# 領域系統・無 `MonoBehaviour`）**
    - `CharacterSystem`：開局隨機出身/體質、壽元流逝與屬性聚合。
+   - `InventorySystem`：統一管理法寶、消耗品、突破資源、陣紋媒介與 3D 掉落物拾取，供 `ConditionEvaluator` 查詢解封條件。
    - `CultivationSystem`：三法修煉、破境模式結算、道基純度/雜質與輪迴法門掌握度。
    - `ProficiencySystem`：追蹤招式熟練度並發布升級事件。
-   - `ActionCombatSystem`：即時狀態機（`Idle` / `Charging` / `Windup` / `Active` / `Recovery` / `Staggered`），處理無 I-Frames / 無霸體受擊打斷、蓄力過載命中率檢定，以及 3D 場域陣紋領域效果。
+   - `ActionCombatSystem`：即時狀態機（`Idle` / `Charging` / `Windup` / `Active` / `Recovery` / `Staggered`），含輸入緩衝與後搖閃避取消窗口；處理無 I-Frames / 無霸體的 `DirectHit` 打斷與 `PeriodicField` DOT 分流、依 `HitReport` 回報的「目標與 Hitbox 中心距離」計算過載衰減傷害，以及 3D 場域陣紋領域效果。
    - `EnemyAiSystem`：即時怪物與至尊行為狀態機（索敵、前搖預警、受擊硬直中斷）。
    - `TribulationSystem`：生成 3D 渡劫落雷座標序列、波次間隔與傷害。
-   - `SamsaraSystem`：監聽死亡事件，判定輪迴法門是否 100% 修成，執行轉世繼承過濾與封印標記／解除。
+   - `SamsaraSystem`：監聽死亡事件，判定輪迴法門是否 100% 修成，寫入 `SamsaraPending` 並執行轉世繼承過濾與封印標記／解除，同時發布 `OnSamsaraReset` 清理舊世殘留。
    - `KarmaSystem` & `WorldMapSystem`：因果錄、原著 NPC 好感與星圖節點連通控制。
 
 4. **`ShroudedRuins.Engine`（Unity 物理、相機與輸入適配層）**
+   - `EntityActorTag`（及 `HurtboxTarget`）：掛載於 3D 角色／怪物上，暴露 `EntityId` 作為物理與邏輯的唯一橋接。
    - `ThirdPersonCameraRig`：封裝 Cinemachine FreeLook / Orbital 自由視角、防穿牆 Collider 與目標鎖定。
    - `CharacterMotor`：基於 `CharacterController` 的相機相對移動、純空間位移閃避、高階御空飛行。
-   - `HitboxDriver`：依 `ResolvedTechniqueStats` 動態啟閉 Collider／範圍檢測並上報 `HitReport`，本身不計算傷害。
+   - `HitboxDriver`：依 `ResolvedTechniqueStats` 動態啟閉 Collider／範圍檢測；若處於蓄力過載，依偏移半徑於目標點周圍產生不準確落點／方向偏移，碰撞成立後計算「命中點至 Hitbox 中心的距離比例」並連同 `AttackerId`/`TargetId` 與 `DamageNature` 上報 `HitReport`，本身不計算傷害。
    - `InputIntentAdapter`：將 Unity New Input System 轉為 `MoveIntent`、`DodgeIntent`、`ChargeStartIntent`、`ChargeReleaseIntent`、`PlaceFormationIntent`。
-   - `WorldSceneStreamer`：管理 Persistent 核心場景與大荒／北斗／崑崙場景的 Additive 非同步載入。
+   - `WorldSceneStreamer`：管理 Persistent 核心場景與大荒／北斗／崑崙場景的 Additive 非同步載入，並於 `OnSamsaraReset` 時重置場景與實體。
 
 5. **`ShroudedRuins.View`（3D 表現與 UI 層・只讀不寫）**
    - `CharacterAnimatorBridge`：依動態前後搖與狀態同步 `Animator` BlendTree 與播放速度。
@@ -116,7 +125,7 @@
   ├─ 第三人稱自由視角移動／御空／透過可點擊 3D 星圖跨紀元傳送
   ├─ 即時 3D 動作戰鬥（無回合制、無被動無敵幀、無霸體）：
   │     InputIntentAdapter → ActionCombatSystem（Idle / Charging / Windup / Active / Recovery / Staggered）
-  │     ├─ 蓄力：放大 Hitbox 與判定窗口（超過閾值降命中率；蓄力或出招受擊直接打斷）
+  │     ├─ 蓄力：放大 Hitbox 與判定窗口（超過閾值失去精準瞄準改為範圍偏移，且距中心越遠傷害越低；蓄力或出招受擊直接打斷）
   │     ├─ 閃避：純 3D 空間位移脫離 Hitbox
   │     └─ 場域：地面即時佈陣產生領域減益／傷害
   ├─ 三法修煉（亂古／秘境／進化）＋ 累積招式熟練度（逐步降低前後搖／耗藍／冷卻）
@@ -146,7 +155,7 @@
 2. **P1｜第三人稱自由視角與運動控制器**
    - 於 3D 灰盒（Graybox）測試場完成 `ThirdPersonCameraRig`（自由旋轉＋防穿牆）與 `CharacterMotor`（相機相對移動、純空間位移閃避、御空）。
 3. **P2｜即時動作戰鬥與蓄力／場域系統**
-   - 實作 `ActionCombatSystem`、`ProficiencySystem`、`HitboxDriver`、`EnemyAiSystem` 與地面陣紋佈置，打磨無霸體、無 I-Frames、蓄力過載降命中的實戰手感。
+   - 實作 `ActionCombatSystem`、`ProficiencySystem`、`HitboxDriver`、`EnemyAiSystem` 與地面陣紋佈置，打磨無霸體、無 I-Frames、蓄力過載偏移與邊緣傷害衰減的實戰手感。
 4. **P3｜三法修煉、3D 渡劫與硬核輪迴**
    - 串接三法突破、3D 落雷躲避實戰試煉，以及轉世繼承與「待條件解封」完整閉環。
 5. **P4｜三大紀元 3D 場景、原著 NPC 與視聽整合**
