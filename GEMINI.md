@@ -1,0 +1,153 @@
+# 遮天墟紀 | Chronicles of the Shrouded Ruins
+
+> **開發基準文件（Project & Architecture Spec）**
+> 本文件定義專案的核心遊戲規格、Unity 防耦合五層架構、系統邊界與開發優先順序，作為後續所有實作與 AI 協作的唯一基準。
+
+---
+
+## 一、 核心遊戲規格（Game Design & Rules）
+
+### 1. 遊戲類型與引擎
+- **引擎**：**Unity**（全專案建立於 Unity 之上）
+- **類型**：**3D 第三人稱自由視角即時動作 RPG**
+- **嚴格禁止**：**不允許出現任何回合制戰鬥**。
+
+### 2. 世界觀與視覺美學
+- **三合一大世界**：融合辰東三部曲紀元交匯——**大荒古域**（《完美世界》）↔ **北斗星域**（《遮天》）↔ **崑崙場域**（《聖墟》）。玩家以「無名陌生人」身份入局，無原著主角光環。
+- **三合一視覺介面風格**：
+  - **風格一（古卷墨金）**：玄墨黑底、古銅金框、玉簡按鈕、硃砂紅印的史詩古籍質感。
+  - **風格二（暗黑系統數值）**：高對比數值面板、三法同修進度條、極境／雜質膠囊標籤、蓄力過載警戒線。
+  - **風格三（節點星圖）**：可點擊切換的 3D 星圖傳送介面，直觀呈現大荒 ↔ 北斗 ↔ 崑崙的節點連通與禁區異動。
+
+### 3. 即時動作戰鬥鐵則（Combat Rules）
+- **無被動無敵幀（No Passive I-Frames）**：閃避與身法純粹依靠**真實 3D 空間位移**脫離攻擊 Hitbox 範圍，不存在閃避期間自動免疫傷害的機制。
+- **無霸體狀態（No Super Armor）**：所有角色與敵人皆無強制無視受擊打斷的霸體狀態；命中即依正常受擊、硬直或擊退結算（包含蓄力期間受擊亦會被打斷）。抵禦傷害必須依賴走位、格擋或法寶主動護盾。
+- **3D 場域陣紋佈置**：玩家可在 3D 戰場地面即時落點佈陣，生成可視化立體結界，對範圍內敵人產生減速、破甲或持續傷害。
+
+### 4. `TechniqueSO` 成長與蓄力規則
+- **隨修為／熟練度提升而遞減**：
+  - 前搖時間（`Windup`）、後搖時間（`Recovery`）、靈力消耗（`QiCost`）、冷卻時間（`Cooldown`）隨修為境界或招式熟練度提升逐步降低（設有最低下限 Floor）。
+- **蓄力雙刃劍機制**：
+  - 判定窗口（`ActiveWindow`）、Hitbox 尺寸（`HitboxSize`）、靈力消耗（`QiCost`）隨蓄力時間長度增加。
+  - **過載懲罰**：蓄力時間超過設定閾值（`overchargeThreshold`）後，**命中率（`AccuracyRate`）開始隨超時幅度下降**，並在 HUD 蓄力條標示警戒線。
+
+### 5. 三法修煉、3D 渡劫與硬核輪迴
+- **隨機開局與三法同修**：出身與體質於開局完全隨機，修為從零開始；可同修**亂古法**、**秘境法**、**進化路**。
+- **破境因果**：每次突破可選「穩健突破 / 衝擊極境 / 外物強破」，永久影響道基純度、雜質累積與最終戰力上限。
+- **3D 實戰渡劫**：突破引動天劫時天空轉暗、雷雲匯聚，玩家須在 3D 空間中實際走位閃避落雷預警圈並扛過所有波次。
+- **硬核輪迴規則（Samsara）**：
+  - 必須靠機緣習得「輪迴法門」並 **100% 修成**，死亡時才能觸發轉世；未修成前死亡則真靈消散、無繼承結束。
+  - **轉世繼承**：保留**體質**、**因果錄**、**隨機 1～3 件法寶**與**所有已學功法／寶術**。
+  - **轉世重置與封印**：**出身重新完全隨機**、三法修為歸零；已學功法／寶術中若需要特定輔助（特定境界、體系門檻、法寶、場域陣紋媒介等）才能施展者，轉世後進入**「待條件解封（`SealedByReincarnation`）」**狀態，須重新取得對應條件後方可解除封印使用。
+
+### 6. 高互動因果
+- 在 3D 探索中實景遭遇少年石昊、葉凡、楚風或生命禁區存在，抉擇寫入因果錄，動態影響 NPC 敵友態度、交易、切磋或追殺事件。
+
+---
+
+## 二、 Unity 防耦合五層架構（`.asmdef` 編譯期隔離）
+
+在 `Assets/_Project/` 下透過 Unity Assembly Definition 強制執行**單向依賴**，禁止跨層逆向引用或同層系統互 call：
+
+```text
+[ ShroudedRuins.View.asmdef ]       (Animator、3D VFX 物件池、空間音效、古卷墨金 HUD)
+        │  只能讀取 State 快照 & 訂閱 EventBus（編譯期禁止直接存取 Systems）
+        ▼
+[ ShroudedRuins.Engine.asmdef ]     (Cinemachine 自由視角、CharacterController、InputSystem、Hitbox、場景串流)
+        │  將物理碰撞與輸入轉為 Intent / HitReport 交給 Systems
+        ▼
+[ ShroudedRuins.Systems.asmdef ]    (修煉、即時戰鬥、AI、渡劫、輪迴、因果、星圖 — 純 C# 邏輯)
+        │  同層模組「禁止互相直接引用」，一律透過 EventBus 通訊
+        ▼
+[ ShroudedRuins.Core.asmdef ]       (EventBus、StateStore、ModifierPipeline、ConditionEvaluator、TechniqueParamResolver、存檔)
+        │
+        ▼
+[ ShroudedRuins.Data.asmdef ]       (ScriptableObject 靜態配置資產與純 C# 資料結構)
+```
+
+### 各層模組詳細職責
+
+1. **`ShroudedRuins.Data`（純資料資產・無邏輯）**
+   - `OriginSO`、`ConstitutionSO`、`CultivationPathSO`
+   - `TechniqueSO`（含 `BaseParams`、`MasteryScalingConfig` 衰減曲線、`ChargeConfig` 與 `overchargeThreshold`、`ReincarnationAidCondition`）
+   - `TreasureSO`、`WorldNodeSO`、`EnemySO`、`KarmaEventSO`
+
+2. **`ShroudedRuins.Core`（純 C# 核心底座・不依賴場景）**
+   - `EventBus`：強型別發布／訂閱事件匯流排，切斷同層系統直接耦合。
+   - `GameStateStore`：單一真相來源，提供唯讀狀態快照給表現層。
+   - `ModifierPipeline`：統一計算體質、極境、道基純度/雜質、法寶與場域的數值加成與減傷。
+   - `ConditionEvaluator`：統一評估「待條件解封」與奇遇觸發條件。
+   - `TechniqueParamResolver`：無狀態計算器，依 `TechniqueSO` + 當前修為 + 熟練度 + 蓄力時間輸出 `ResolvedTechniqueStats`（前後搖、消耗、冷卻、Hitbox 尺寸、判定窗口、命中率與過載旗標）。
+   - `SaveSystem`：雙層 JSON 存檔分離（`RunSave.json` 當世進度 / `SamsaraSave.json` 輪迴跨世繼承資料）。
+
+3. **`ShroudedRuins.Systems`（純 C# 領域系統・無 `MonoBehaviour`）**
+   - `CharacterSystem`：開局隨機出身/體質、壽元流逝與屬性聚合。
+   - `CultivationSystem`：三法修煉、破境模式結算、道基純度/雜質與輪迴法門掌握度。
+   - `ProficiencySystem`：追蹤招式熟練度並發布升級事件。
+   - `ActionCombatSystem`：即時狀態機（`Idle` / `Charging` / `Windup` / `Active` / `Recovery` / `Staggered`），處理無 I-Frames / 無霸體受擊打斷、蓄力過載命中率檢定，以及 3D 場域陣紋領域效果。
+   - `EnemyAiSystem`：即時怪物與至尊行為狀態機（索敵、前搖預警、受擊硬直中斷）。
+   - `TribulationSystem`：生成 3D 渡劫落雷座標序列、波次間隔與傷害。
+   - `SamsaraSystem`：監聽死亡事件，判定輪迴法門是否 100% 修成，執行轉世繼承過濾與封印標記／解除。
+   - `KarmaSystem` & `WorldMapSystem`：因果錄、原著 NPC 好感與星圖節點連通控制。
+
+4. **`ShroudedRuins.Engine`（Unity 物理、相機與輸入適配層）**
+   - `ThirdPersonCameraRig`：封裝 Cinemachine FreeLook / Orbital 自由視角、防穿牆 Collider 與目標鎖定。
+   - `CharacterMotor`：基於 `CharacterController` 的相機相對移動、純空間位移閃避、高階御空飛行。
+   - `HitboxDriver`：依 `ResolvedTechniqueStats` 動態啟閉 Collider／範圍檢測並上報 `HitReport`，本身不計算傷害。
+   - `InputIntentAdapter`：將 Unity New Input System 轉為 `MoveIntent`、`DodgeIntent`、`ChargeStartIntent`、`ChargeReleaseIntent`、`PlaceFormationIntent`。
+   - `WorldSceneStreamer`：管理 Persistent 核心場景與大荒／北斗／崑崙場景的 Additive 非同步載入。
+
+5. **`ShroudedRuins.View`（3D 表現與 UI 層・只讀不寫）**
+   - `CharacterAnimatorBridge`：依動態前後搖與狀態同步 `Animator` BlendTree 與播放速度。
+   - `Vfx3DPoolManager`：物件池管理十凶寶術特效、過載閃爍、地面陣紋與天劫雷雲／地面預警圈。
+   - `SpatialAudioController`：訂閱 `EventBus` 播放 3D 空間音效。
+   - `HudController`：古卷墨金美學＋數值膠囊＋蓄力過載警戒條＋可點擊 3D 星圖面板＋`[待條件解封]` 提示。
+
+---
+
+## 三、 遊戲運行流程（Runtime Gameplay Loop）
+
+```text
+[ 開局命盤 ]
+  └─ 隨機抽取「出身」＋「體質」→ 初始化道體數值與出生紀元（修為歸零）
+        │
+        ▼
+[ 3D 自由探索（大荒古域 ↔ 北斗星域 ↔ 崑崙場域）]
+  ├─ 第三人稱自由視角移動／御空／透過可點擊 3D 星圖跨紀元傳送
+  ├─ 即時 3D 動作戰鬥（無回合制、無被動無敵幀、無霸體）：
+  │     InputIntentAdapter → ActionCombatSystem（Idle / Charging / Windup / Active / Recovery / Staggered）
+  │     ├─ 蓄力：放大 Hitbox 與判定窗口（超過閾值降命中率；蓄力或出招受擊直接打斷）
+  │     ├─ 閃避：純 3D 空間位移脫離 Hitbox
+  │     └─ 場域：地面即時佈陣產生領域減益／傷害
+  ├─ 三法修煉（亂古／秘境／進化）＋ 累積招式熟練度（逐步降低前後搖／耗藍／冷卻）
+  └─ 原著 NPC／禁區實景互動 → 寫入因果錄 → ConditionEvaluator 檢查奇遇或功法解封
+        │
+        ▼
+[ 境界圓滿 → 3D 實戰渡劫突破 ]
+  └─ 選擇「穩健 / 衝擊極境 / 外物強破」→ 永久改寫道基純度與雜質
+  └─ 天劫降臨：於 3D 空間走位躲避落雷預警圈並扛過所有波次 → 破境成功
+        │
+        ▼（若於戰鬥或渡劫中死亡）
+[ 硬核輪迴結算（SamsaraSystem）]
+  ├─ 輪迴法門 < 100% ──▶ 真靈消散（無繼承結束）
+  └─ 輪迴法門 = 100% ──▶ 觸發轉世：
+        ├─ 保留：體質、因果錄、全功法（需輔助者標為「待條件解封」）、隨機 1～3 件法寶
+        └─ 重置：出身完全隨機、三法修為歸零 → 回到 [ 開局命盤 ] 開啟下一世
+```
+
+---
+
+## 四、 開發實作優先順序（P0 → P4）
+
+1. **P0｜專案骨架與純邏輯底座**
+   - 建立 Unity 專案目錄與 5 個 `.asmdef` 編譯隔離。
+   - 實作 `L1 Data`（`ScriptableObject` 定義）與 `L2 Core`（`EventBus`、`StateStore`、`ModifierPipeline`、`ConditionEvaluator`、`TechniqueParamResolver`、`SaveSystem`）。
+   - 撰寫 Unity Test Runner（EditMode）單元測試驗證數值曲線、蓄力過載與輪迴封印/解封邏輯。
+2. **P1｜第三人稱自由視角與運動控制器**
+   - 於 3D 灰盒（Graybox）測試場完成 `ThirdPersonCameraRig`（自由旋轉＋防穿牆）與 `CharacterMotor`（相機相對移動、純空間位移閃避、御空）。
+3. **P2｜即時動作戰鬥與蓄力／場域系統**
+   - 實作 `ActionCombatSystem`、`ProficiencySystem`、`HitboxDriver`、`EnemyAiSystem` 與地面陣紋佈置，打磨無霸體、無 I-Frames、蓄力過載降命中的實戰手感。
+4. **P3｜三法修煉、3D 渡劫與硬核輪迴**
+   - 串接三法突破、3D 落雷躲避實戰試煉，以及轉世繼承與「待條件解封」完整閉環。
+5. **P4｜三大紀元 3D 場景、原著 NPC 與視聽整合**
+   - 替換灰盒為大荒／北斗／崑崙 3D 場景與星圖傳送介面、實裝石昊／葉凡／楚風互動、古卷墨金 HUD、粒子特效與空間音效。
