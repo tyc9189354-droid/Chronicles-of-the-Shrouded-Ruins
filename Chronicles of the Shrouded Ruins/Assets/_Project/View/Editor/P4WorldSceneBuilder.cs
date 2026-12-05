@@ -656,12 +656,14 @@ namespace ShroudedRuins.View.Editor
             }
             else
             {
-                CreatePart(player.transform, PrimitiveType.Capsule, "RobeBody", new Vector3(0f, 0.85f, 0f), new Vector3(0.68f, 0.85f, 0.55f), new Color(0.10f, 0.10f, 0.12f), litShader);
-                CreatePart(player.transform, PrimitiveType.Cube, "BronzeBelt", new Vector3(0f, 0.95f, 0f), new Vector3(0.72f, 0.14f, 0.58f), new Color(0.75f, 0.58f, 0.25f), litShader, new Color(0.8f, 0.6f, 0.2f) * 0.6f);
-                CreatePart(player.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.36f, 0.38f, 0.36f), new Color(0.82f, 0.72f, 0.62f), litShader);
-                CreatePart(player.transform, PrimitiveType.Cylinder, "HairCrown", new Vector3(0f, 1.88f, 0f), new Vector3(0.18f, 0.12f, 0.18f), new Color(0.12f, 0.10f, 0.10f), litShader);
-                var sword = CreatePart(player.transform, PrimitiveType.Cube, "BackSpiritSword", new Vector3(0f, 1.15f, -0.34f), new Vector3(0.10f, 1.35f, 0.06f), new Color(0.9f, 0.78f, 0.35f), litShader, new Color(0.95f, 0.75f, 0.25f) * 1.6f);
-                sword.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+                ProceduralModelFactory.BuildStylizedHumanoid(
+                    player.transform,
+                    "Procedural_CultivatorHero",
+                    HumanoidStyle.CultivatorHero,
+                    new Color(0.11f, 0.11f, 0.14f),
+                    new Color(0.85f, 0.68f, 0.26f),
+                    litShader,
+                    withAuraRing: true);
             }
 
             var trail = player.AddComponent<TrailRenderer>();
@@ -806,8 +808,23 @@ namespace ShroudedRuins.View.Editor
             }
             else
             {
-                CreatePart(npc.transform, PrimitiveType.Capsule, "Robe", new Vector3(0f, 0.85f, 0f), new Vector3(0.68f, 0.85f, 0.56f), auraColor * 0.65f, litShader);
-                CreatePart(npc.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.36f, 0.38f, 0.36f), new Color(0.84f, 0.74f, 0.64f), litShader);
+                HumanoidStyle style = npcId switch
+                {
+                    "npc_shiyunfeng" => HumanoidStyle.ElderBambooHat,
+                    "npc_shilinhu" => HumanoidStyle.HunterBronze,
+                    "npc_shihao" => HumanoidStyle.YoungProdigy,
+                    "npc_yefan" => HumanoidStyle.ScholarAzure,
+                    "npc_chufeng" => HumanoidStyle.CultivatorHero,
+                    _ => HumanoidStyle.HunterBronze
+                };
+                ProceduralModelFactory.BuildStylizedHumanoid(
+                    npc.transform,
+                    $"Procedural_{objName}",
+                    style,
+                    auraColor * 0.62f,
+                    Color.Lerp(auraColor, new Color(0.88f, 0.72f, 0.30f), 0.5f),
+                    litShader,
+                    withAuraRing: realmLevel >= 5);
             }
             CreatePart(npc.transform, PrimitiveType.Sphere, "OverheadBeacon", new Vector3(0f, 2.35f, 0f), new Vector3(0.22f, 0.22f, 0.22f), auraColor, litShader, auraColor * 2.4f);
 
@@ -864,9 +881,7 @@ namespace ShroudedRuins.View.Editor
             }
             else
             {
-                CreatePart(enemy.transform, PrimitiveType.Cylinder, "ArmorTorso", Vector3.zero, new Vector3(1.0f, 1.0f, 0.9f), new Color(0.22f, 0.14f, 0.14f), litShader);
-                CreatePart(enemy.transform, PrimitiveType.Cube, "ShoulderPlates", new Vector3(0f, 0.6f, 0f), new Vector3(1.45f, 0.32f, 0.65f), new Color(0.35f, 0.18f, 0.16f), litShader);
-                CreatePart(enemy.transform, PrimitiveType.Cube, "CrimsonVisor", new Vector3(0f, 0.72f, 0.44f), new Vector3(0.5f, 0.14f, 0.14f), new Color(1f, 0.2f, 0.15f), litShader, new Color(1f, 0.2f, 0.15f) * 3.0f);
+                ProceduralModelFactory.BuildStylizedBeast(enemy.transform, enemyName, realmLevel, litShader);
             }
 
             var enemyTag = enemy.AddComponent<EntityActorTag>();

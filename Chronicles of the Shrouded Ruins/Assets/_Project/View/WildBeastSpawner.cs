@@ -122,9 +122,7 @@ namespace ShroudedRuins.View
             bool usedExternalModel = TryAttachExternalMonsterVisual(beast.transform);
             if (!usedExternalModel)
             {
-                CreatePart(beast.transform, PrimitiveType.Cylinder, "Torso", Vector3.zero, new Vector3(1.0f, 1.0f, 0.9f), bodyColor);
-                CreatePart(beast.transform, PrimitiveType.Cube, "Shoulders", new Vector3(0f, 0.6f, 0f), new Vector3(1.45f, 0.32f, 0.65f), bodyColor * 1.25f);
-                CreatePart(beast.transform, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.72f, 0.44f), new Vector3(0.5f, 0.14f, 0.14f), Color.red, new Color(1f, 0.2f, 0.15f) * 3f);
+                ProceduralModelFactory.BuildStylizedBeast(beast.transform, beastName, realmLevel, _litShader);
             }
 
             var tag = beast.AddComponent<EntityActorTag>();

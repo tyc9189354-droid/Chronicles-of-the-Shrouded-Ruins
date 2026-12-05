@@ -17,8 +17,12 @@ namespace ShroudedRuins.View
             public ParticleSystem Particles;
             public Renderer RingRenderer;
             public Transform RingTransform;
+            public Transform InnerRingTransform;
+            public LineRenderer ArcOrBoltLine;
             public float Remaining;
             public float Duration;
+            public bool IsFormation;
+            public bool IsLightning;
         }
 
         [SerializeField] private int initialPoolSize = 12;
@@ -82,12 +86,35 @@ namespace ShroudedRuins.View
                 float t = 1f - Mathf.Clamp01(item.Remaining / Mathf.Max(0.01f, item.Duration));
                 if (item.RingTransform != null)
                 {
-                    float s = Mathf.Lerp(0.3f, 2.2f, t);
-                    item.RingTransform.localScale = new Vector3(s, 0.03f, s);
+                    if (item.IsFormation)
+                    {
+                        item.RingTransform.localScale = new Vector3(3.2f, 0.03f, 3.2f);
+                        item.RingTransform.Rotate(Vector3.up, Time.deltaTime * 55f, Space.Self);
+                        if (item.InnerRingTransform != null)
+                        {
+                            item.InnerRingTransform.gameObject.SetActive(true);
+                            item.InnerRingTransform.Rotate(Vector3.up, -Time.deltaTime * 95f, Space.Self);
+                        }
+                    }
+                    else
+                    {
+                        float s = Mathf.Lerp(0.35f, item.IsLightning ? 3.5f : 2.3f, t);
+                        item.RingTransform.localScale = new Vector3(s, 0.03f, s);
+                        if (item.InnerRingTransform != null) item.InnerRingTransform.gameObject.SetActive(false);
+                    }
+                }
+
+                if (item.ArcOrBoltLine != null && item.ArcOrBoltLine.enabled)
+                {
+                    Color c = item.ArcOrBoltLine.startColor;
+                    c.a = 1f - t;
+                    item.ArcOrBoltLine.startColor = c;
+                    item.ArcOrBoltLine.endColor = c;
                 }
 
                 if (item.Remaining <= 0f)
                 {
+                    if (item.ArcOrBoltLine != null) item.ArcOrBoltLine.enabled = false;
                     item.Go.SetActive(false);
                     _active.RemoveAt(i);
                     _available.Enqueue(item);
@@ -114,7 +141,7 @@ namespace ShroudedRuins.View
         {
             if (evt.Nature == DamageNature.DirectHit)
             {
-                SpawnPrefabOrFallback(directHitVfxPrefab, evt.HitPoint, new Color(1.0f, 0.55f, 0.15f), 0.75f, 0.45f);
+                SpawnPrefabOrFallback(directHitVfxPrefab, evt.HitPoint, new Color(1.0f, 0.62f, 0.18f), 0.75f, 0.48f, isSlash: true);
             }
             else
             {
@@ -124,19 +151,19 @@ namespace ShroudedRuins.View
 
         private void OnFormationPlaced(FormationPlacedEvent evt)
         {
-            SpawnPrefabOrFallback(formationVfxPrefab, evt.Center + Vector3.up * 0.2f, new Color(0.85f, 0.72f, 0.25f), 1.4f, 0.6f);
+            SpawnPrefabOrFallback(formationVfxPrefab, evt.Center + Vector3.up * 0.15f, new Color(0.90f, 0.76f, 0.28f), 1.4f, Mathf.Clamp(evt.Duration, 1.5f, 6f), isFormation: true);
         }
 
         private void OnTribulationLightning(TribulationLightningTelegraphEvent evt)
         {
-            SpawnPrefabOrFallback(tribulationLightningVfxPrefab, evt.StrikeCenter, new Color(0.45f, 0.75f, 1.0f), 1.2f, 0.55f);
+            SpawnPrefabOrFallback(tribulationLightningVfxPrefab, evt.StrikeCenter, new Color(0.45f, 0.82f, 1.0f), 1.2f, 0.65f, isLightning: true);
         }
 
-        private void SpawnPrefabOrFallback(GameObject prefab, Vector3 position, Color fallbackColor, float prefabDuration, float fallbackDuration)
+        private void SpawnPrefabOrFallback(GameObject prefab, Vector3 position, Color fallbackColor, float prefabDuration, float fallbackDuration, bool isSlash = false, bool isFormation = false, bool isLightning = false)
         {
             if (prefab == null)
             {
-                SpawnBurst(position, fallbackColor, fallbackDuration);
+                SpawnBurst(position, fallbackColor, fallbackDuration, isSlash, isFormation, isLightning);
                 return;
             }
 
@@ -176,17 +203,35 @@ namespace ShroudedRuins.View
             _activePrefabs.Add(item);
         }
 
-        public void SpawnBurst(Vector3 position, Color color, float duration)
+        public void SpawnBurst(Vector3 position, Color color, float duration, bool isSlash = false, bool isFormation = false, bool isLightning = false)
         {
             PooledBurst burst = _available.Count > 0 ? _available.Dequeue() : CreateBurstObject();
             burst.Go.transform.position = position;
             burst.Duration = duration;
             burst.Remaining = duration;
+            burst.IsFormation = isFormation;
+            burst.IsLightning = isLightning;
 
             if (burst.RingRenderer != null && burst.RingRenderer.material != null)
             {
                 burst.RingRenderer.material.color = color;
-                burst.RingRenderer.material.SetColor("_EmissionColor", color * 2.5f);
+                burst.RingRenderer.material.SetColor("_EmissionColor", color * 2.8f);
+            }
+
+            if (burst.ArcOrBoltLine != null)
+            {
+                if (isLightning)
+                {
+                    ConfigureLightningBolt(burst.ArcOrBoltLine, color);
+                }
+                else if (isSlash)
+                {
+                    ConfigureSlashArc(burst.ArcOrBoltLine, color);
+                }
+                else
+                {
+                    burst.ArcOrBoltLine.enabled = false;
+                }
             }
 
             if (burst.Particles != null)
@@ -199,6 +244,43 @@ namespace ShroudedRuins.View
 
             burst.Go.SetActive(true);
             _active.Add(burst);
+        }
+
+        private static void ConfigureSlashArc(LineRenderer line, Color color)
+        {
+            line.enabled = true;
+            line.useWorldSpace = false;
+            line.positionCount = 9;
+            line.startWidth = 0.04f;
+            line.endWidth = 0.22f;
+            line.startColor = color * 1.6f;
+            line.endColor = color * 1.2f;
+            float tilt = Random.Range(-35f, 35f);
+            Quaternion rot = Quaternion.Euler(tilt, Random.Range(0f, 360f), 0f);
+            for (int i = 0; i < 9; i++)
+            {
+                float a = Mathf.Lerp(-65f, 65f, i / 8f) * Mathf.Deg2Rad;
+                Vector3 pt = rot * new Vector3(Mathf.Sin(a) * 1.35f, 0.25f, Mathf.Cos(a) * 1.35f);
+                line.SetPosition(i, pt);
+            }
+        }
+
+        private static void ConfigureLightningBolt(LineRenderer line, Color color)
+        {
+            line.enabled = true;
+            line.useWorldSpace = false;
+            line.positionCount = 10;
+            line.startWidth = 0.35f;
+            line.endWidth = 0.10f;
+            line.startColor = Color.white;
+            line.endColor = color * 2.5f;
+            for (int i = 0; i < 10; i++)
+            {
+                float t = i / 9f;
+                float y = Mathf.Lerp(18f, 0f, t);
+                float jitter = i == 0 || i == 9 ? 0f : 1.15f;
+                line.SetPosition(i, new Vector3(Random.Range(-jitter, jitter), y, Random.Range(-jitter, jitter)));
+            }
         }
 
         private PooledBurst CreateBurstObject()
@@ -218,6 +300,30 @@ namespace ShroudedRuins.View
                 var mat = new Material(_litShader);
                 mat.EnableKeyword("_EMISSION");
                 ringRenderer.material = mat;
+            }
+
+            var innerRing = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            innerRing.name = "InnerRuneDiamond";
+            innerRing.transform.SetParent(go.transform, false);
+            innerRing.transform.localScale = new Vector3(1.8f, 0.04f, 1.8f);
+            innerRing.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            Destroy(innerRing.GetComponent<Collider>());
+            var innerRenderer = innerRing.GetComponent<Renderer>();
+            if (innerRenderer != null && _litShader != null)
+            {
+                var iMat = new Material(_litShader);
+                iMat.color = new Color(0.95f, 0.78f, 0.25f, 0.8f);
+                iMat.EnableKeyword("_EMISSION");
+                iMat.SetColor("_EmissionColor", new Color(0.95f, 0.75f, 0.25f) * 2.0f);
+                innerRenderer.material = iMat;
+            }
+            innerRing.SetActive(false);
+
+            var line = go.AddComponent<LineRenderer>();
+            line.enabled = false;
+            if (_particleShader != null)
+            {
+                line.material = new Material(_particleShader);
             }
 
             var psGo = new GameObject("Sparks");
@@ -253,7 +359,9 @@ namespace ShroudedRuins.View
                 Go = go,
                 Particles = ps,
                 RingRenderer = ringRenderer,
-                RingTransform = ring.transform
+                RingTransform = ring.transform,
+                InnerRingTransform = innerRing.transform,
+                ArcOrBoltLine = line
             };
         }
     }
