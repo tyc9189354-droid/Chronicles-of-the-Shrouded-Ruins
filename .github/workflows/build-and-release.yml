@@ -42,10 +42,11 @@ jobs:
           $projectPath = Join-Path $env:GITHUB_WORKSPACE "Chronicles of the Shrouded Ruins"
           $logFile = Join-Path $env:RUNNER_TEMP "unity_build.log"
 
-          & $unityExe -batchmode -quit -nographics -projectPath $projectPath -executeMethod ShroudedRuins.Engine.Editor.BuildAndPublishTool.BuildWindowsCli -logFile $logFile
-          if ($LASTEXITCODE -ne 0) {
+          $unityArgs = "-batchmode -quit -nographics -projectPath `"$projectPath`" -executeMethod ShroudedRuins.Engine.Editor.BuildAndPublishTool.BuildWindowsCli -logFile `"$logFile`""
+          $proc = Start-Process -FilePath $unityExe -ArgumentList $unityArgs -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
             if (Test-Path $logFile) { Get-Content $logFile -Tail 80 }
-            throw "Unity build failed with exit code $LASTEXITCODE."
+            throw "Unity build failed with exit code $($proc.ExitCode)."
           }
 
       - name: Resolve Version, Generate Manifest & Stage Assets
