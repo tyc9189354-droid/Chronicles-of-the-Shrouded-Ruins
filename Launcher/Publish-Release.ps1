@@ -15,8 +15,12 @@ if (-not (Get-Command "gh" -ErrorAction SilentlyContinue)) {
     throw "GitHub CLI ('gh') is not installed or not in PATH. Install from https://cli.github.com/ and run 'gh auth login'."
 }
 
-gh auth status | Out-Null
-if ($LASTEXITCODE -ne 0) {
+$prevEap = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+gh auth status *> $null
+$authOk = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = $prevEap
+if (-not $authOk) {
     throw "GitHub CLI is not authenticated. Please run 'gh auth login' first."
 }
 
@@ -55,8 +59,13 @@ try {
     }
 
     Write-Host "[3/4] Ensuring GitHub Release '$tag' exists..."
-    gh release view $tag 2>$null | Out-Null
-    if ($LASTEXITCODE -ne 0) {
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    gh release view $tag *> $null
+    $releaseExists = ($LASTEXITCODE -eq 0)
+    $ErrorActionPreference = $prevEap
+
+    if (-not $releaseExists) {
         gh release create $tag --title $tag --notes $ReleaseNotes
         if ($LASTEXITCODE -ne 0) { throw "Failed to create GitHub Release '$tag'." }
     }

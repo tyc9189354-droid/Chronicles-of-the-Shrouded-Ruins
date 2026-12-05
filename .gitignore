@@ -36,6 +36,7 @@ sysinfo.txt
 *.app
 crashlytics-build.properties
 Build/
+Dist/
 *_BackUpThisFolder_ButDontShipItWithYourGame/
 *_BurstDebugInformation_DoNotShip/
 

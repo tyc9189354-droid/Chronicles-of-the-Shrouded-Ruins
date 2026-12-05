@@ -55,6 +55,7 @@ namespace ShroudedRuins.View
         private float _riverRemaining;
         private float _riverMax = 8f;
         private EraRealm _riverTargetEra;
+        private bool _wasCursorLocked;
 
         private bool _isCharging;
         private float _chargeElapsed;
@@ -122,7 +123,15 @@ namespace ShroudedRuins.View
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            bool escPressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+#if UNITY_EDITOR
+            // Unity Editor swallows the first Esc press to unlock CursorLockMode.Locked; detect that transition directly
+            if (!escPressed && _wasCursorLocked && Cursor.lockState == CursorLockMode.None && !IsAnyPanelOpen())
+            {
+                escPressed = true;
+            }
+#endif
+            if (escPressed)
             {
                 HandleEscapePressed();
             }
@@ -133,6 +142,8 @@ namespace ShroudedRuins.View
                 _starMapPanel.SetActive(!_starMapPanel.activeSelf);
                 UpdateCursorForPanels();
             }
+
+            _wasCursorLocked = Cursor.lockState == CursorLockMode.Locked;
 
             if (_isMeditating)
             {
@@ -411,18 +422,25 @@ namespace ShroudedRuins.View
             }
         }
 
+        private bool IsAnyPanelOpen()
+        {
+            return (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
+                || (_achievementsPanel != null && _achievementsPanel.activeSelf)
+                || (_starMapPanel != null && _starMapPanel.activeSelf)
+                || (_karmaPanel != null && _karmaPanel.activeSelf)
+                || (_deathPanel != null && _deathPanel.activeSelf);
+        }
+
         private void UpdateCursorForPanels()
         {
             bool pauseOpen = (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
                           || (_achievementsPanel != null && _achievementsPanel.activeSelf);
-            bool anyOpen = pauseOpen
-                        || (_starMapPanel != null && _starMapPanel.activeSelf)
-                        || (_karmaPanel != null && _karmaPanel.activeSelf)
-                        || (_deathPanel != null && _deathPanel.activeSelf);
+            bool anyOpen = IsAnyPanelOpen();
 
             GameRuntimeContext.Instance?.Clock.SetCombatPaused(pauseOpen);
             Cursor.lockState = anyOpen ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = anyOpen;
+            _wasCursorLocked = Cursor.lockState == CursorLockMode.Locked;
         }
 
         private void UpdateChargeBar()
@@ -575,8 +593,8 @@ namespace ShroudedRuins.View
             _chargeLabel.rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
             // Top-Right Star Map Toggle Hint & Panel
-            var starHint = CreatePanel(canvasGo.transform, "StarMapBadge", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(180f, 38f));
-            var sealTxt = CreateText(starHint.transform, "BadgeTxt", "【M】三界星圖", 16, BronzeGold, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(170f, 34f));
+            var starHint = CreatePanel(canvasGo.transform, "StarMapBadge", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(240f, 38f));
+            var sealTxt = CreateText(starHint.transform, "BadgeTxt", "【M】星圖  |  【Esc】系統選單", 15, BronzeGold, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(230f, 34f));
             sealTxt.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             sealTxt.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             sealTxt.rectTransform.pivot = new Vector2(0.5f, 0.5f);
