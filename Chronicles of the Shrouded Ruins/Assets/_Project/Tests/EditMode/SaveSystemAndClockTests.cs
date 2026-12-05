@@ -92,5 +92,41 @@ namespace ShroudedRuins.Tests.EditMode
 
             Assert.AreEqual(10, sum);
         }
+
+        [Test]
+        public void PlayerDatabase_SyncsAndReloadsAllEightTables()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "ShroudedRuins_DB_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new GameStateStore();
+                store.SetIdentity("origin_shicun", "const_huanggu", EraRealm.DaHuang, "node_dahuang", 100f);
+                store.SetRealmLevel(CultivationPathType.LuanGu, 4);
+                store.SetTechnique("tech_slash", 3, false);
+                store.AddTreasure("treasure_ding");
+                store.SetItemCount("item_essence", 5);
+                store.AddKarmaFlag("ally_npc_shihao");
+                store.SetNpcAffinity("npc_shihao", 45);
+                store.UnlockAchievement("ach_first_blood");
+
+                var db = new PlayerDatabase(tempDir);
+                db.SyncFromSnapshot(store.Snapshot, 260f, 460f, 120f, 180f, 18f);
+
+                var loaded = db.Load();
+                Assert.IsNotNull(loaded);
+                Assert.AreEqual("origin_shicun", loaded.Profile.OriginId);
+                Assert.AreEqual(460f, loaded.CombatStats.MaxHealth, 0.01f);
+                Assert.AreEqual(3, loaded.CultivationPaths.Count);
+                Assert.AreEqual(1, loaded.LearnedTechniques.Count);
+                Assert.AreEqual(1, loaded.OwnedTreasures.Count);
+                Assert.AreEqual(1, loaded.InventoryItems.Count);
+                Assert.AreEqual(1, loaded.KarmaFlags.Count);
+                Assert.AreEqual(1, loaded.UnlockedAchievements.Count);
+            }
+            finally
+            {
+                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            }
+        }
     }
 }

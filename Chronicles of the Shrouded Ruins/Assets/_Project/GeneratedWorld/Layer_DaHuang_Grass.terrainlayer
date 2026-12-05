@@ -7,10 +7,10 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Layer_DaHuang_Grass
-  m_DiffuseTexture: {fileID: 2800000, guid: 16bbff964deed48418280529e194f5fa, type: 2}
-  m_NormalMapTexture: {fileID: 0}
+  m_DiffuseTexture: {fileID: 2800000, guid: 0cf78fa4d8025cd42a280f1b3b3e69e4, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: 6f4ff94c5e9b3374a9b9e2c1e040c384, type: 3}
   m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 16, y: 16}
+  m_TileSize: {x: 12, y: 12}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0

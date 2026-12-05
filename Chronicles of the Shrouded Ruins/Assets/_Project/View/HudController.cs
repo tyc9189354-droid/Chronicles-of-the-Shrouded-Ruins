@@ -54,7 +54,9 @@ namespace ShroudedRuins.View
         private GameObject _deathPanel;
         private GameObject _pauseMenuPanel;
         private GameObject _achievementsPanel;
+        private GameObject _databasePanel;
         private Text _achievementsListText;
+        private Text _databaseContentText;
         private Text _pauseSaveHintText;
         private Text _karmaTitleText;
         private Text _karmaPromptText;
@@ -444,6 +446,14 @@ namespace ShroudedRuins.View
                 return;
             }
 
+            if (_databasePanel != null && _databasePanel.activeSelf)
+            {
+                _databasePanel.SetActive(false);
+                if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(true);
+                UpdateCursorForPanels();
+                return;
+            }
+
             if (_starMapPanel != null && _starMapPanel.activeSelf)
             {
                 _starMapPanel.SetActive(false);
@@ -473,6 +483,7 @@ namespace ShroudedRuins.View
                 || (_optionsPanel != null && _optionsPanel.activeSelf)
                 || (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
                 || (_achievementsPanel != null && _achievementsPanel.activeSelf)
+                || (_databasePanel != null && _databasePanel.activeSelf)
                 || (_starMapPanel != null && _starMapPanel.activeSelf)
                 || (_karmaPanel != null && _karmaPanel.activeSelf)
                 || (_deathPanel != null && _deathPanel.activeSelf);
@@ -483,7 +494,8 @@ namespace ShroudedRuins.View
             bool pauseOpen = (_titleMenuPanel != null && _titleMenuPanel.activeSelf)
                           || (_optionsPanel != null && _optionsPanel.activeSelf)
                           || (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
-                          || (_achievementsPanel != null && _achievementsPanel.activeSelf);
+                          || (_achievementsPanel != null && _achievementsPanel.activeSelf)
+                          || (_databasePanel != null && _databasePanel.activeSelf);
             bool anyOpen = IsAnyPanelOpen();
 
             GameRuntimeContext.Instance?.Clock.SetCombatPaused(pauseOpen);
@@ -678,15 +690,23 @@ namespace ShroudedRuins.View
             _deathPanel.SetActive(false);
 
             // Esc Pause Menu Panel
-            _pauseMenuPanel = CreatePanel(canvasGo.transform, "PauseMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(380f, 415f));
+            _pauseMenuPanel = CreatePanel(canvasGo.transform, "PauseMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(380f, 472f));
             CreateText(_pauseMenuPanel.transform, "PauseTitle", "【系統選單】", 24, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -20f), new Vector2(340f, 36f));
             _pauseSaveHintText = CreateText(_pauseMenuPanel.transform, "SaveHint", "", 14, JadeGreen, TextAnchor.MiddleCenter, new Vector2(0f, -58f), new Vector2(340f, 24f));
             CreateButton(_pauseMenuPanel.transform, "繼續遊戲", new Vector2(0f, -92f), new Vector2(260f, 44f), ResumeFromPauseMenu);
             CreateButton(_pauseMenuPanel.transform, "立即存檔", new Vector2(0f, -150f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiSaveGameRequestEvent()));
             CreateButton(_pauseMenuPanel.transform, "成就列表", new Vector2(0f, -208f), new Vector2(260f, 44f), OpenAchievementsPanel);
-            CreateButton(_pauseMenuPanel.transform, "遊戲選項", new Vector2(0f, -266f), new Vector2(260f, 44f), () => OpenOptionsPanel(fromPause: true));
-            CreateButton(_pauseMenuPanel.transform, "離開遊戲", new Vector2(0f, -324f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiQuitGameRequestEvent()));
+            CreateButton(_pauseMenuPanel.transform, "玩家資料庫", new Vector2(0f, -266f), new Vector2(260f, 44f), OpenDatabasePanel);
+            CreateButton(_pauseMenuPanel.transform, "遊戲選項", new Vector2(0f, -324f), new Vector2(260f, 44f), () => OpenOptionsPanel(fromPause: true));
+            CreateButton(_pauseMenuPanel.transform, "離開遊戲", new Vector2(0f, -382f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiQuitGameRequestEvent()));
             _pauseMenuPanel.SetActive(false);
+
+            // Player Database Panel
+            _databasePanel = CreatePanel(canvasGo.transform, "DatabasePanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 440f));
+            CreateText(_databasePanel.transform, "DbTitle", "【玩家資料庫 (PlayerDatabase.json)】", 22, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -18f), new Vector2(640f, 34f));
+            _databaseContentText = CreateText(_databasePanel.transform, "DbContent", "", 15, Color.white, TextAnchor.UpperLeft, new Vector2(0f, -64f), new Vector2(620f, 296f));
+            CreateButton(_databasePanel.transform, "返回選單", new Vector2(0f, -374f), new Vector2(200f, 42f), CloseDatabasePanel);
+            _databasePanel.SetActive(false);
 
             // Achievements Panel
             _achievementsPanel = CreatePanel(canvasGo.transform, "AchievementsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 420f));
@@ -794,6 +814,24 @@ namespace ShroudedRuins.View
         private void CloseAchievementsPanel()
         {
             if (_achievementsPanel != null) _achievementsPanel.SetActive(false);
+            if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(true);
+            UpdateCursorForPanels();
+        }
+
+        private void OpenDatabasePanel()
+        {
+            if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(false);
+            if (_databasePanel != null) _databasePanel.SetActive(true);
+            if (_databaseContentText != null)
+            {
+                _databaseContentText.text = new PlayerDatabase().FormatSummaryReport();
+            }
+            UpdateCursorForPanels();
+        }
+
+        private void CloseDatabasePanel()
+        {
+            if (_databasePanel != null) _databasePanel.SetActive(false);
             if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(true);
             UpdateCursorForPanels();
         }

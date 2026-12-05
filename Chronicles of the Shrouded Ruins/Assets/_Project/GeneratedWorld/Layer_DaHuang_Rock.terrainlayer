@@ -7,10 +7,10 @@ TerrainLayer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Layer_DaHuang_Rock
-  m_DiffuseTexture: {fileID: 2800000, guid: 189287cac4bc1114db6c4cc3ae92bd7d, type: 2}
-  m_NormalMapTexture: {fileID: 0}
+  m_DiffuseTexture: {fileID: 2800000, guid: a13f839cf5a0a02428b579d1af8de4bc, type: 3}
+  m_NormalMapTexture: {fileID: 2800000, guid: b2af30d23613a294380e4a5b9b67d2ac, type: 3}
   m_MaskMapTexture: {fileID: 0}
-  m_TileSize: {x: 24, y: 24}
+  m_TileSize: {x: 16, y: 16}
   m_TileOffset: {x: 0, y: 0}
   m_Specular: {r: 0, g: 0, b: 0, a: 0}
   m_Metallic: 0

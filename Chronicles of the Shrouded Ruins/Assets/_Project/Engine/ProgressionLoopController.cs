@@ -28,6 +28,7 @@ namespace ShroudedRuins.Engine
         private SamsaraSystem _samsaraSystem;
         private AchievementSystem _achievementSystem;
         private SaveSystem _saveSystem;
+        private PlayerDatabase _playerDatabase;
 
         private EntityActorTag _playerActor;
 
@@ -43,6 +44,7 @@ namespace ShroudedRuins.Engine
             EnsurePaths();
 
             _saveSystem = new SaveSystem();
+            _playerDatabase = new PlayerDatabase();
             _characterSystem = new CharacterSystem(ctx.Clock, ctx.Bus, ctx.StateStore);
             _cultivationSystem = new CultivationSystem(ctx.Bus, ctx.StateStore);
             _tribulationSystem = new TribulationSystem(ctx.Clock, ctx.Bus);
@@ -81,6 +83,9 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Subscribe<UiStartNewGameRequestEvent>(OnUiStartNewGame);
             ctx.Bus.Subscribe<UiLoadGameRequestEvent>(OnUiLoadGame);
             ctx.Bus.Subscribe<UiApplySettingsRequestEvent>(OnUiApplySettings);
+            ctx.Bus.Subscribe<KarmaChoiceAppliedEvent>(_ => SyncPlayerDatabase());
+            ctx.Bus.Subscribe<AchievementUnlockedEvent>(_ => SyncPlayerDatabase());
+            SyncPlayerDatabase();
         }
 
         private void OnDestroy()
@@ -253,6 +258,7 @@ namespace ShroudedRuins.Engine
                     : evt.NewRealmLevel;
                 combatLoop.CombatSystem.UpgradeActorRealmStats(_playerActor.Id, maxRealm);
             }
+            SyncPlayerDatabase();
         }
 
         private void OnTribulationCompleted(TribulationCompletedEvent evt)
@@ -313,6 +319,7 @@ namespace ShroudedRuins.Engine
             }
 
             _saveSystem.SaveRun(runData);
+            SyncPlayerDatabase();
             ctx.Bus.Publish(new GameSavedEvent
             {
                 SavePath = _saveSystem.RunFilePath,
@@ -337,6 +344,7 @@ namespace ShroudedRuins.Engine
             {
                 combatLoop?.CombatSystem?.ReviveActor(_playerActor.Id);
             }
+            SyncPlayerDatabase();
         }
 
         private void OnUiLoadGame(UiLoadGameRequestEvent evt)
@@ -394,6 +402,28 @@ namespace ShroudedRuins.Engine
                 Message = "存檔載入成功！",
                 LoadedEra = run.CurrentEra
             });
+            SyncPlayerDatabase();
+        }
+
+        private void SyncPlayerDatabase()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx == null || _playerDatabase == null) return;
+
+            var combat = combatLoop?.CombatSystem;
+            float hp = (_playerActor != null && combat != null) ? combat.GetHealth(_playerActor.Id) : 200f;
+            float maxHp = (_playerActor != null && combat != null) ? combat.GetMaxHealth(_playerActor.Id) : 200f;
+            float qi = (_playerActor != null && combat != null) ? combat.GetQi(_playerActor.Id) : 100f;
+
+            var exps = new Dictionary<CultivationPathType, float>();
+            if (_cultivationSystem != null)
+            {
+                exps[CultivationPathType.LuanGu] = _cultivationSystem.GetPathExp(CultivationPathType.LuanGu);
+                exps[CultivationPathType.MiJing] = _cultivationSystem.GetPathExp(CultivationPathType.MiJing);
+                exps[CultivationPathType.JinHua] = _cultivationSystem.GetPathExp(CultivationPathType.JinHua);
+            }
+
+            _playerDatabase.SyncFromSnapshot(ctx.StateStore.Snapshot, hp, maxHp, qi, 100f, 10f, exps);
         }
 
         private void OnUiApplySettings(UiApplySettingsRequestEvent evt)
