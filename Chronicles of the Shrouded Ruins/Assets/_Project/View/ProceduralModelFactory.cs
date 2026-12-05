@@ -23,7 +23,271 @@ namespace ShroudedRuins.View
     }
 
     /// <summary>
-    /// Builds articulated stylized low-poly characters, NPCs, and mythical beasts via pure C# code (zero external assets).
+    /// Procedural custom Mesh generators for sculpted low-poly silhouettes (flared robes, conical hats, diamond blades, hollow torus halos, crescent slash waves).
+    /// </summary>
+    public static class ProceduralMeshLibrary
+    {
+        private static Mesh _crescentSlashMesh;
+        private static Mesh _torusRingMesh;
+
+        public static Mesh GetCrescentSlashMesh()
+        {
+            if (_crescentSlashMesh == null)
+            {
+                _crescentSlashMesh = CreateCrescentSlashMesh(22, 0.85f, 1.85f, 135f);
+            }
+            return _crescentSlashMesh;
+        }
+
+        public static Mesh GetTorusRingMesh()
+        {
+            if (_torusRingMesh == null)
+            {
+                _torusRingMesh = CreateTorusRingMesh(28, 8, 1.0f, 0.08f);
+            }
+            return _torusRingMesh;
+        }
+
+        public static Mesh CreateTaperedFrustumMesh(int sides, float bottomRadius, float topRadius, float height)
+        {
+            var mesh = new Mesh { name = "Proc_Frustum" };
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+            float halfH = height * 0.5f;
+
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = (i / (float)sides) * Mathf.PI * 2f;
+                float cos = Mathf.Cos(a);
+                float sin = Mathf.Sin(a);
+                verts.Add(new Vector3(cos * bottomRadius, -halfH, sin * bottomRadius));
+                verts.Add(new Vector3(cos * topRadius, halfH, sin * topRadius));
+            }
+
+            for (int i = 0; i < sides; i++)
+            {
+                int b0 = i * 2;
+                int t0 = b0 + 1;
+                int b1 = b0 + 2;
+                int t1 = b0 + 3;
+                tris.Add(b0); tris.Add(t0); tris.Add(b1);
+                tris.Add(b1); tris.Add(t0); tris.Add(t1);
+            }
+
+            // Bottom & Top Caps
+            int bottomCenter = verts.Count;
+            verts.Add(new Vector3(0f, -halfH, 0f));
+            int topCenter = verts.Count;
+            verts.Add(new Vector3(0f, halfH, 0f));
+
+            for (int i = 0; i < sides; i++)
+            {
+                int b0 = i * 2;
+                int b1 = b0 + 2;
+                tris.Add(bottomCenter); tris.Add(b0); tris.Add(b1);
+
+                int t0 = b0 + 1;
+                int t1 = b0 + 3;
+                tris.Add(topCenter); tris.Add(t1); tris.Add(t0);
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static Mesh CreateConicalHatMesh(int sides, float radius, float height)
+        {
+            var mesh = new Mesh { name = "Proc_ConicalHat" };
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            verts.Add(new Vector3(0f, height, 0f)); // Tip (index 0)
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = (i / (float)sides) * Mathf.PI * 2f;
+                verts.Add(new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius));
+            }
+
+            for (int i = 1; i <= sides; i++)
+            {
+                tris.Add(0); tris.Add(i + 1); tris.Add(i);
+                // Underside so visible from below
+                tris.Add(0); tris.Add(i); tris.Add(i + 1);
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static Mesh CreateSwordBladeMesh(float width, float thickness, float length)
+        {
+            var mesh = new Mesh { name = "Proc_SwordBlade" };
+            float hw = width * 0.5f;
+            float ht = thickness * 0.5f;
+            float midY = length * 0.78f;
+
+            var verts = new[]
+            {
+                // Base diamond (0..3)
+                new Vector3(0f, 0f, ht),
+                new Vector3(hw, 0f, 0f),
+                new Vector3(0f, 0f, -ht),
+                new Vector3(-hw, 0f, 0f),
+                // Shoulder taper (4..7)
+                new Vector3(0f, midY, ht * 0.7f),
+                new Vector3(hw * 0.75f, midY, 0f),
+                new Vector3(0f, midY, -ht * 0.7f),
+                new Vector3(-hw * 0.75f, midY, 0f),
+                // Tip (8)
+                new Vector3(0f, length, 0f)
+            };
+
+            var tris = new[]
+            {
+                0,1,5, 0,5,4,
+                1,2,6, 1,6,5,
+                2,3,7, 2,7,6,
+                3,0,4, 3,4,7,
+                4,5,8, 5,6,8, 6,7,8, 7,4,8
+            };
+
+            mesh.vertices = verts;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static Mesh CreateFlowingCloakMesh(float topWidth, float bottomWidth, float length)
+        {
+            var mesh = new Mesh { name = "Proc_Cloak" };
+            float tw = topWidth * 0.5f;
+            float bw = bottomWidth * 0.5f;
+            float midW = Mathf.Lerp(tw, bw, 0.5f);
+
+            var verts = new[]
+            {
+                new Vector3(-tw, 0f, 0f),
+                new Vector3(0f, 0f, -0.04f),
+                new Vector3(tw, 0f, 0f),
+
+                new Vector3(-midW, -length * 0.5f, -0.10f),
+                new Vector3(0f, -length * 0.5f, -0.16f),
+                new Vector3(midW, -length * 0.5f, -0.10f),
+
+                new Vector3(-bw, -length, -0.22f),
+                new Vector3(0f, -length * 1.04f, -0.28f),
+                new Vector3(bw, -length, -0.22f)
+            };
+
+            var tris = new[]
+            {
+                0,3,4, 0,4,1, 1,4,5, 1,5,2,
+                3,6,7, 3,7,4, 4,7,8, 4,8,5,
+                // Backfaces
+                0,4,3, 0,1,4, 1,5,4, 1,2,5,
+                3,7,6, 3,4,7, 4,8,7, 4,5,8
+            };
+
+            mesh.vertices = verts;
+            mesh.triangles = tris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static Mesh CreateTorusRingMesh(int radialSegments, int tubularSegments, float majorRadius, float minorRadius)
+        {
+            var mesh = new Mesh { name = "Proc_TorusRing" };
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            for (int i = 0; i <= radialSegments; i++)
+            {
+                float u = (i / (float)radialSegments) * Mathf.PI * 2f;
+                float cu = Mathf.Cos(u);
+                float su = Mathf.Sin(u);
+                for (int j = 0; j <= tubularSegments; j++)
+                {
+                    float v = (j / (float)tubularSegments) * Mathf.PI * 2f;
+                    float cv = Mathf.Cos(v);
+                    float sv = Mathf.Sin(v);
+                    float x = (majorRadius + minorRadius * cv) * cu;
+                    float y = minorRadius * sv;
+                    float z = (majorRadius + minorRadius * cv) * su;
+                    verts.Add(new Vector3(x, y, z));
+                }
+            }
+
+            int stride = tubularSegments + 1;
+            for (int i = 0; i < radialSegments; i++)
+            {
+                for (int j = 0; j < tubularSegments; j++)
+                {
+                    int a = i * stride + j;
+                    int b = (i + 1) * stride + j;
+                    int c = (i + 1) * stride + (j + 1);
+                    int d = i * stride + (j + 1);
+                    tris.Add(a); tris.Add(b); tris.Add(d);
+                    tris.Add(b); tris.Add(c); tris.Add(d);
+                }
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        public static Mesh CreateCrescentSlashMesh(int segments, float innerRadius, float outerRadius, float arcDegrees)
+        {
+            var mesh = new Mesh { name = "Proc_CrescentSlash" };
+            var verts = new List<Vector3>();
+            var tris = new List<int>();
+
+            float halfArc = arcDegrees * 0.5f * Mathf.Deg2Rad;
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                float a = Mathf.Lerp(-halfArc, halfArc, t);
+                float thicknessFactor = Mathf.Sin(t * Mathf.PI); // Razor sharp at tips, wide in center
+                float rIn = Mathf.Lerp(outerRadius, innerRadius, thicknessFactor);
+                float x = Mathf.Sin(a);
+                float z = Mathf.Cos(a);
+                verts.Add(new Vector3(x * rIn, 0f, z * rIn));
+                verts.Add(new Vector3(x * outerRadius, 0.04f * thicknessFactor, z * outerRadius));
+            }
+
+            for (int i = 0; i < segments; i++)
+            {
+                int i0 = i * 2;
+                int o0 = i0 + 1;
+                int i1 = i0 + 2;
+                int o1 = i0 + 3;
+                tris.Add(i0); tris.Add(o0); tris.Add(i1);
+                tris.Add(i1); tris.Add(o0); tris.Add(o1);
+                // Double-sided
+                tris.Add(i0); tris.Add(i1); tris.Add(o0);
+                tris.Add(i1); tris.Add(o1); tris.Add(o0);
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+
+    /// <summary>
+    /// Builds sculpted stylized low-poly characters, NPCs, and mythical beasts via pure C# code (zero external assets).
     /// </summary>
     public static class ProceduralModelFactory
     {
@@ -42,87 +306,122 @@ namespace ShroudedRuins.View
 
             Color skinColor = new Color(0.84f, 0.72f, 0.62f);
             Color darkInk = new Color(0.08f, 0.08f, 0.10f);
-            Color swordGlow = trimGoldColor * 1.8f;
+            Color swordGlow = trimGoldColor * 2.1f;
 
-            // Hips & Lower Robe Skirt
+            // Hips & Flared Flowing Robe Skirt
             var hips = CreatePivot(root.transform, "Hips", new Vector3(0f, 0.88f, 0f));
-            CreatePart(hips, PrimitiveType.Cylinder, "RobeSkirt", new Vector3(0f, -0.34f, 0f), new Vector3(0.56f, 0.36f, 0.44f), primaryRobeColor * 0.85f, litShader);
-            CreatePart(hips, PrimitiveType.Cube, "BronzeBelt", new Vector3(0f, 0.02f, 0f), new Vector3(0.54f, 0.12f, 0.38f), trimGoldColor, litShader, trimGoldColor * 0.55f);
-            CreatePart(hips, PrimitiveType.Cube, "FrontSash", new Vector3(0f, -0.28f, 0.21f), new Vector3(0.18f, 0.48f, 0.05f), trimGoldColor * 0.9f, litShader);
+            CreateCustomMeshPart(hips, "RobeSkirt",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(10, 0.42f, 0.23f, 0.76f),
+                new Vector3(0f, -0.36f, 0f), Vector3.one, primaryRobeColor * 0.88f, litShader);
+            CreateCustomMeshPart(hips, "RobeHemTrim",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(10, 0.44f, 0.41f, 0.08f),
+                new Vector3(0f, -0.71f, 0f), Vector3.one, trimGoldColor, litShader, trimGoldColor * 0.7f);
+            CreateCustomMeshPart(hips, "BronzeBelt",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(10, 0.25f, 0.24f, 0.11f),
+                new Vector3(0f, 0.02f, 0f), Vector3.one, trimGoldColor, litShader, trimGoldColor * 0.6f);
 
             // Legs
-            var legL = CreatePivot(hips, "LegL", new Vector3(-0.14f, -0.05f, 0f));
-            CreatePart(legL, PrimitiveType.Capsule, "ThighL", new Vector3(0f, -0.35f, 0f), new Vector3(0.16f, 0.38f, 0.16f), darkInk, litShader);
-            CreatePart(legL, PrimitiveType.Cube, "BootL", new Vector3(0f, -0.74f, 0.05f), new Vector3(0.16f, 0.14f, 0.24f), trimGoldColor * 0.45f, litShader);
+            var legL = CreatePivot(hips, "LegL", new Vector3(-0.13f, -0.05f, 0f));
+            CreateCustomMeshPart(legL, "ThighL",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(8, 0.08f, 0.10f, 0.72f),
+                new Vector3(0f, -0.36f, 0f), Vector3.one, darkInk, litShader);
+            CreatePart(legL, PrimitiveType.Cube, "BootL", new Vector3(0f, -0.75f, 0.05f), new Vector3(0.14f, 0.12f, 0.24f), trimGoldColor * 0.5f, litShader);
 
-            var legR = CreatePivot(hips, "LegR", new Vector3(0.14f, -0.05f, 0f));
-            CreatePart(legR, PrimitiveType.Capsule, "ThighR", new Vector3(0f, -0.35f, 0f), new Vector3(0.16f, 0.38f, 0.16f), darkInk, litShader);
-            CreatePart(legR, PrimitiveType.Cube, "BootR", new Vector3(0f, -0.74f, 0.05f), new Vector3(0.16f, 0.14f, 0.24f), trimGoldColor * 0.45f, litShader);
+            var legR = CreatePivot(hips, "LegR", new Vector3(0.13f, -0.05f, 0f));
+            CreateCustomMeshPart(legR, "ThighR",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(8, 0.08f, 0.10f, 0.72f),
+                new Vector3(0f, -0.36f, 0f), Vector3.one, darkInk, litShader);
+            CreatePart(legR, PrimitiveType.Cube, "BootR", new Vector3(0f, -0.75f, 0.05f), new Vector3(0.14f, 0.12f, 0.24f), trimGoldColor * 0.5f, litShader);
 
-            // Spine & Chest
-            var torso = CreatePivot(hips, "Torso", new Vector3(0f, 0.10f, 0f));
-            CreatePart(torso, PrimitiveType.Cylinder, "UpperRobe", new Vector3(0f, 0.22f, 0f), new Vector3(0.52f, 0.26f, 0.34f), primaryRobeColor, litShader);
-            CreatePart(torso, PrimitiveType.Cube, "ChestArmor", new Vector3(0f, 0.28f, 0.03f), new Vector3(0.46f, 0.30f, 0.30f), primaryRobeColor * 1.15f, litShader);
-            CreatePart(torso, PrimitiveType.Cube, "PauldronL", new Vector3(-0.32f, 0.40f, 0f), new Vector3(0.22f, 0.12f, 0.26f), trimGoldColor, litShader, trimGoldColor * 0.35f, new Vector3(0f, 0f, 18f));
-            CreatePart(torso, PrimitiveType.Cube, "PauldronR", new Vector3(0.32f, 0.40f, 0f), new Vector3(0.22f, 0.12f, 0.26f), trimGoldColor, litShader, trimGoldColor * 0.35f, new Vector3(0f, 0f, -18f));
+            // Tapered Torso & Martial Pauldrons
+            var torso = CreatePivot(hips, "Torso", new Vector3(0f, 0.08f, 0f));
+            CreateCustomMeshPart(torso, "UpperRobe",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(10, 0.22f, 0.29f, 0.54f),
+                new Vector3(0f, 0.26f, 0f), Vector3.one, primaryRobeColor, litShader);
+            CreatePart(torso, PrimitiveType.Cube, "ChestPlate", new Vector3(0f, 0.30f, 0.12f), new Vector3(0.32f, 0.34f, 0.12f), trimGoldColor * 0.75f, litShader, trimGoldColor * 0.25f);
+            CreateCustomMeshPart(torso, "PauldronL",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.18f, 0.10f, 0.14f),
+                new Vector3(-0.32f, 0.45f, 0f), Vector3.one, trimGoldColor, litShader, trimGoldColor * 0.45f, new Vector3(0f, 0f, 24f));
+            CreateCustomMeshPart(torso, "PauldronR",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.18f, 0.10f, 0.14f),
+                new Vector3(0.32f, 0.45f, 0f), Vector3.one, trimGoldColor, litShader, trimGoldColor * 0.45f, new Vector3(0f, 0f, -24f));
 
-            // Flowing Back Cloak
-            var cloak = CreatePart(torso, PrimitiveType.Cube, "BackCloak", new Vector3(0f, -0.10f, -0.22f), new Vector3(0.48f, 0.85f, 0.04f), primaryRobeColor * 0.72f, litShader, null, new Vector3(8f, 0f, 0f));
+            // Flowing Sculpted Cloak
+            var cloakGo = CreateCustomMeshPart(torso, "BackCloak",
+                ProceduralMeshLibrary.CreateFlowingCloakMesh(0.46f, 0.76f, 1.05f),
+                new Vector3(0f, 0.48f, -0.18f), Vector3.one, primaryRobeColor * 0.70f, litShader);
 
-            // Head & Hair / Hat
+            // Head & Hair / Conical Hat
             var head = CreatePivot(torso, "HeadPivot", new Vector3(0f, 0.56f, 0f));
-            CreatePart(head, PrimitiveType.Sphere, "HeadMesh", new Vector3(0f, 0.12f, 0f), new Vector3(0.30f, 0.34f, 0.30f), skinColor, litShader);
-            CreatePart(head, PrimitiveType.Cube, "EyesBand", new Vector3(0f, 0.14f, 0.13f), new Vector3(0.18f, 0.04f, 0.05f), darkInk, litShader);
+            CreatePart(head, PrimitiveType.Sphere, "HeadMesh", new Vector3(0f, 0.14f, 0f), new Vector3(0.28f, 0.32f, 0.28f), skinColor, litShader);
 
             if (style == HumanoidStyle.ElderBambooHat)
             {
-                CreatePart(head, PrimitiveType.Cylinder, "BambooHatBrim", new Vector3(0f, 0.28f, 0f), new Vector3(0.85f, 0.03f, 0.85f), new Color(0.55f, 0.45f, 0.28f), litShader);
-                CreatePart(head, PrimitiveType.Cylinder, "BambooHatCrown", new Vector3(0f, 0.34f, 0f), new Vector3(0.36f, 0.08f, 0.36f), new Color(0.48f, 0.38f, 0.22f), litShader);
-                CreatePart(head, PrimitiveType.Cube, "WhiteBeard", new Vector3(0f, -0.04f, 0.14f), new Vector3(0.12f, 0.26f, 0.06f), new Color(0.90f, 0.90f, 0.92f), litShader);
+                CreateCustomMeshPart(head, "BambooHat",
+                    ProceduralMeshLibrary.CreateConicalHatMesh(16, 0.52f, 0.22f),
+                    new Vector3(0f, 0.22f, 0f), Vector3.one, new Color(0.60f, 0.48f, 0.26f), litShader);
+                CreateCustomMeshPart(head, "WhiteBeard",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.02f, 0.08f, 0.30f),
+                    new Vector3(0f, -0.04f, 0.13f), Vector3.one, new Color(0.92f, 0.92f, 0.95f), litShader);
             }
             else
             {
-                CreatePart(head, PrimitiveType.Sphere, "HairBase", new Vector3(0f, 0.17f, -0.03f), new Vector3(0.32f, 0.30f, 0.32f), darkInk, litShader);
-                CreatePart(head, PrimitiveType.Cylinder, "TopKnot", new Vector3(0f, 0.36f, -0.02f), new Vector3(0.10f, 0.09f, 0.10f), darkInk, litShader);
-                CreatePart(head, PrimitiveType.Cube, "HairCrown", new Vector3(0f, 0.34f, -0.02f), new Vector3(0.13f, 0.06f, 0.13f), trimGoldColor, litShader, trimGoldColor * 0.7f);
+                CreatePart(head, PrimitiveType.Sphere, "HairCap", new Vector3(0f, 0.18f, -0.02f), new Vector3(0.30f, 0.28f, 0.30f), darkInk, litShader);
+                CreateCustomMeshPart(head, "Ponytail",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.03f, 0.09f, 0.38f),
+                    new Vector3(0f, 0.12f, -0.18f), Vector3.one, darkInk, litShader, null, new Vector3(26f, 0f, 0f));
+                CreateCustomMeshPart(head, "HairCrown",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.07f, 0.09f, 0.08f),
+                    new Vector3(0f, 0.34f, -0.02f), Vector3.one, trimGoldColor, litShader, trimGoldColor * 0.9f);
             }
 
-            // Arms & Spirit Weapon
-            var armL = CreatePivot(torso, "ArmL", new Vector3(-0.33f, 0.36f, 0f));
-            CreatePart(armL, PrimitiveType.Capsule, "SleeveL", new Vector3(0f, -0.24f, 0f), new Vector3(0.15f, 0.28f, 0.15f), primaryRobeColor * 0.95f, litShader);
-            CreatePart(armL, PrimitiveType.Sphere, "HandL", new Vector3(0f, -0.48f, 0f), new Vector3(0.11f, 0.11f, 0.11f), skinColor, litShader);
+            // Flared Martial Sleeves & Hands
+            var armL = CreatePivot(torso, "ArmL", new Vector3(-0.33f, 0.42f, 0f));
+            CreateCustomMeshPart(armL, "SleeveL",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(8, 0.14f, 0.08f, 0.48f),
+                new Vector3(0f, -0.24f, 0f), Vector3.one, primaryRobeColor * 0.95f, litShader);
+            CreatePart(armL, PrimitiveType.Sphere, "HandL", new Vector3(0f, -0.50f, 0f), new Vector3(0.10f, 0.10f, 0.10f), skinColor, litShader);
 
-            var armR = CreatePivot(torso, "ArmR", new Vector3(0.33f, 0.36f, 0f));
-            CreatePart(armR, PrimitiveType.Capsule, "SleeveR", new Vector3(0f, -0.24f, 0f), new Vector3(0.15f, 0.28f, 0.15f), primaryRobeColor * 0.95f, litShader);
-            CreatePart(armR, PrimitiveType.Sphere, "HandR", new Vector3(0f, -0.48f, 0f), new Vector3(0.11f, 0.11f, 0.11f), skinColor, litShader);
+            var armR = CreatePivot(torso, "ArmR", new Vector3(0.33f, 0.42f, 0f));
+            CreateCustomMeshPart(armR, "SleeveR",
+                ProceduralMeshLibrary.CreateTaperedFrustumMesh(8, 0.14f, 0.08f, 0.48f),
+                new Vector3(0f, -0.24f, 0f), Vector3.one, primaryRobeColor * 0.95f, litShader);
+            CreatePart(armR, PrimitiveType.Sphere, "HandR", new Vector3(0f, -0.50f, 0f), new Vector3(0.10f, 0.10f, 0.10f), skinColor, litShader);
 
-            // Weapon: Spirit Sword (for hero/scholars) or Spear/Axe
-            if (style == HumanoidStyle.CultivatorHero || style == HumanoidStyle.ScholarAzure)
+            // Sculpted Spirit Sword or Bone Spear
+            if (style == HumanoidStyle.CultivatorHero || style == HumanoidStyle.ScholarAzure || style == HumanoidStyle.YoungProdigy)
             {
-                var sword = CreatePivot(armR, "SpiritSword", new Vector3(0f, -0.48f, 0.08f));
+                var sword = CreatePivot(armR, "SpiritSword", new Vector3(0f, -0.50f, 0.06f));
                 sword.localRotation = Quaternion.Euler(78f, 0f, 0f);
-                CreatePart(sword, PrimitiveType.Cube, "Hilt", new Vector3(0f, -0.10f, 0f), new Vector3(0.04f, 0.20f, 0.04f), darkInk, litShader);
-                CreatePart(sword, PrimitiveType.Cube, "Guard", new Vector3(0f, 0.02f, 0f), new Vector3(0.18f, 0.04f, 0.06f), trimGoldColor, litShader, swordGlow);
-                CreatePart(sword, PrimitiveType.Cube, "Blade", new Vector3(0f, 0.56f, 0f), new Vector3(0.06f, 1.05f, 0.02f), new Color(0.95f, 0.88f, 0.65f), litShader, swordGlow);
+                CreatePart(sword, PrimitiveType.Cylinder, "Hilt", new Vector3(0f, -0.10f, 0f), new Vector3(0.04f, 0.11f, 0.04f), darkInk, litShader);
+                CreatePart(sword, PrimitiveType.Cube, "Guard", new Vector3(0f, 0.02f, 0f), new Vector3(0.22f, 0.04f, 0.06f), trimGoldColor, litShader, swordGlow);
+                CreateCustomMeshPart(sword, "Blade",
+                    ProceduralMeshLibrary.CreateSwordBladeMesh(0.10f, 0.03f, 1.15f),
+                    new Vector3(0f, 0.04f, 0f), Vector3.one, new Color(0.95f, 0.90f, 0.72f), litShader, swordGlow);
             }
             else if (style == HumanoidStyle.HunterBronze)
             {
-                var spear = CreatePivot(armR, "BoneSpear", new Vector3(0f, -0.45f, 0.06f));
+                var spear = CreatePivot(armR, "BoneSpear", new Vector3(0f, -0.48f, 0.06f));
                 spear.localRotation = Quaternion.Euler(82f, 0f, 0f);
                 CreatePart(spear, PrimitiveType.Cylinder, "Shaft", new Vector3(0f, 0.35f, 0f), new Vector3(0.04f, 0.95f, 0.04f), new Color(0.32f, 0.20f, 0.12f), litShader);
-                CreatePart(spear, PrimitiveType.Cube, "SpearTip", new Vector3(0f, 1.32f, 0f), new Vector3(0.08f, 0.28f, 0.03f), trimGoldColor, litShader, swordGlow);
+                CreateCustomMeshPart(spear, "SpearTip",
+                    ProceduralMeshLibrary.CreateSwordBladeMesh(0.12f, 0.05f, 0.40f),
+                    new Vector3(0f, 1.25f, 0f), Vector3.one, trimGoldColor, litShader, swordGlow);
             }
 
-            // Floating Spirit Aura Ring behind back
+            // Hollow Glowing Torus Halo behind back
             Transform auraRing = null;
             if (withAuraRing)
             {
-                var auraGo = CreatePart(torso, PrimitiveType.Cylinder, "SpiritAuraRing", new Vector3(0f, 0.32f, -0.28f), new Vector3(0.95f, 0.02f, 0.95f), trimGoldColor, litShader, trimGoldColor * 1.4f, new Vector3(90f, 0f, 0f));
+                var auraGo = CreateCustomMeshPart(torso, "SpiritAuraRing",
+                    ProceduralMeshLibrary.GetTorusRingMesh(),
+                    new Vector3(0f, 0.36f, -0.28f), new Vector3(0.55f, 0.55f, 0.55f),
+                    trimGoldColor, litShader, trimGoldColor * 2.2f, new Vector3(90f, 0f, 0f));
                 auraRing = auraGo.transform;
             }
 
             var anim = root.AddComponent<ProceduralActorAnimator>();
-            anim.ConfigureHumanoid(torso, armL, armR, legL, legR, cloak.transform, auraRing);
+            anim.ConfigureHumanoid(torso, armL, armR, legL, legR, cloakGo.transform, auraRing);
             return root;
         }
 
@@ -147,23 +446,32 @@ namespace ShroudedRuins.View
 
             if (archetype == BeastArchetype.RuneStoneGolem)
             {
-                CreatePart(bodyPivot, PrimitiveType.Cube, "CoreTorso", new Vector3(0f, 0.18f, 0f), new Vector3(1.15f, 1.05f, 0.85f), new Color(0.24f, 0.24f, 0.27f), litShader);
-                CreatePart(bodyPivot, PrimitiveType.Sphere, "RuneCore", new Vector3(0f, 0.20f, 0.42f), new Vector3(0.36f, 0.36f, 0.20f), new Color(0.25f, 0.85f, 1.0f), litShader, eyeGlow);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "GolemHead", new Vector3(0f, 0.88f, 0.10f), new Vector3(0.55f, 0.45f, 0.50f), new Color(0.20f, 0.20f, 0.24f), litShader);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "GolemEyeVisor", new Vector3(0f, 0.90f, 0.36f), new Vector3(0.38f, 0.10f, 0.08f), Color.cyan, litShader, eyeGlow);
+                CreateCustomMeshPart(bodyPivot, "CoreTorso",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.45f, 0.68f, 1.05f),
+                    new Vector3(0f, 0.18f, 0f), Vector3.one, new Color(0.24f, 0.24f, 0.27f), litShader);
+                CreatePart(bodyPivot, PrimitiveType.Sphere, "RuneCore", new Vector3(0f, 0.24f, 0.46f), new Vector3(0.36f, 0.36f, 0.20f), new Color(0.25f, 0.85f, 1.0f), litShader, eyeGlow);
+                CreateCustomMeshPart(bodyPivot, "GolemHead",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.30f, 0.24f, 0.44f),
+                    new Vector3(0f, 0.88f, 0.10f), Vector3.one, new Color(0.20f, 0.20f, 0.24f), litShader);
+                CreatePart(bodyPivot, PrimitiveType.Cube, "GolemEyeVisor", new Vector3(0f, 0.90f, 0.34f), new Vector3(0.36f, 0.09f, 0.08f), Color.cyan, litShader, eyeGlow);
 
                 var armL = CreatePivot(bodyPivot, "GolemArmL", new Vector3(-0.82f, 0.45f, 0f));
-                CreatePart(armL, PrimitiveType.Cube, "FistL", new Vector3(0f, -0.45f, 0f), new Vector3(0.42f, 0.95f, 0.42f), new Color(0.28f, 0.27f, 0.30f), litShader);
+                CreateCustomMeshPart(armL, "FistL",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.28f, 0.20f, 0.92f),
+                    new Vector3(0f, -0.45f, 0f), Vector3.one, new Color(0.28f, 0.27f, 0.30f), litShader);
                 var armR = CreatePivot(bodyPivot, "GolemArmR", new Vector3(0.82f, 0.45f, 0f));
-                CreatePart(armR, PrimitiveType.Cube, "FistR", new Vector3(0f, -0.45f, 0f), new Vector3(0.42f, 0.95f, 0.42f), new Color(0.28f, 0.27f, 0.30f), litShader);
+                CreateCustomMeshPart(armR, "FistR",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.28f, 0.20f, 0.92f),
+                    new Vector3(0f, -0.45f, 0f), Vector3.one, new Color(0.28f, 0.27f, 0.30f), litShader);
 
                 var runeRing = CreatePivot(bodyPivot, "FloatingStoneRing", new Vector3(0f, 0.35f, 0f));
                 for (int i = 0; i < 4; i++)
                 {
                     float angle = i * 90f * Mathf.Deg2Rad;
-                    CreatePart(runeRing, PrimitiveType.Cube, $"OrbitalRune_{i}",
-                        new Vector3(Mathf.Cos(angle) * 1.15f, 0.15f, Mathf.Sin(angle) * 1.15f),
-                        new Vector3(0.18f, 0.34f, 0.18f), new Color(0.28f, 0.78f, 0.95f), litShader, eyeGlow * 0.7f);
+                    CreateCustomMeshPart(runeRing, $"OrbitalRune_{i}",
+                        ProceduralMeshLibrary.CreateSwordBladeMesh(0.20f, 0.12f, 0.48f),
+                        new Vector3(Mathf.Cos(angle) * 1.15f, 0f, Mathf.Sin(angle) * 1.15f),
+                        Vector3.one, new Color(0.28f, 0.78f, 0.95f), litShader, eyeGlow * 0.8f);
                 }
 
                 var anim = root.AddComponent<ProceduralActorAnimator>();
@@ -171,11 +479,17 @@ namespace ShroudedRuins.View
             }
             else if (archetype == BeastArchetype.WingedChimera)
             {
-                CreatePart(bodyPivot, PrimitiveType.Capsule, "ChimeraTorso", Vector3.zero, new Vector3(0.82f, 0.78f, 1.35f), bodyColor, litShader, null, new Vector3(90f, 0f, 0f));
-                CreatePart(bodyPivot, PrimitiveType.Cube, "HornedHead", new Vector3(0f, 0.28f, 0.85f), new Vector3(0.48f, 0.42f, 0.56f), bodyColor * 1.18f, litShader);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.35f, 1.12f), new Vector3(0.36f, 0.09f, 0.08f), Color.red, litShader, eyeGlow);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "HornL", new Vector3(-0.18f, 0.56f, 0.75f), new Vector3(0.08f, 0.38f, 0.08f), boneColor, litShader, null, new Vector3(-25f, 0f, 18f));
-                CreatePart(bodyPivot, PrimitiveType.Cube, "HornR", new Vector3(0.18f, 0.56f, 0.75f), new Vector3(0.08f, 0.38f, 0.08f), boneColor, litShader, null, new Vector3(-25f, 0f, -18f));
+                CreateCustomMeshPart(bodyPivot, "ChimeraTorso",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(8, 0.36f, 0.48f, 1.35f),
+                    Vector3.zero, Vector3.one, bodyColor, litShader, null, new Vector3(90f, 0f, 0f));
+                CreatePart(bodyPivot, PrimitiveType.Cube, "HornedHead", new Vector3(0f, 0.28f, 0.85f), new Vector3(0.46f, 0.40f, 0.54f), bodyColor * 1.18f, litShader);
+                CreatePart(bodyPivot, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.35f, 1.10f), new Vector3(0.36f, 0.08f, 0.08f), Color.red, litShader, eyeGlow);
+                CreateCustomMeshPart(bodyPivot, "HornL",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.06f, 0.01f, 0.42f),
+                    new Vector3(-0.18f, 0.56f, 0.75f), Vector3.one, boneColor, litShader, null, new Vector3(-25f, 0f, 18f));
+                CreateCustomMeshPart(bodyPivot, "HornR",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.06f, 0.01f, 0.42f),
+                    new Vector3(0.18f, 0.56f, 0.75f), Vector3.one, boneColor, litShader, null, new Vector3(-25f, 0f, -18f));
 
                 var wingL = CreatePivot(bodyPivot, "WingL", new Vector3(-0.38f, 0.25f, 0.10f));
                 CreatePart(wingL, PrimitiveType.Cube, "WingMembraneL", new Vector3(-0.65f, 0.12f, -0.08f), new Vector3(1.25f, 0.06f, 0.72f), bodyColor * 1.35f, litShader, eyeGlow * 0.25f, new Vector3(0f, 12f, 12f));
@@ -184,12 +498,18 @@ namespace ShroudedRuins.View
                 CreatePart(wingR, PrimitiveType.Cube, "WingMembraneR", new Vector3(0.65f, 0.12f, -0.08f), new Vector3(1.25f, 0.06f, 0.72f), bodyColor * 1.35f, litShader, eyeGlow * 0.25f, new Vector3(0f, -12f, -12f));
 
                 var legL = CreatePivot(bodyPivot, "HindLegL", new Vector3(-0.28f, -0.25f, -0.25f));
-                CreatePart(legL, PrimitiveType.Capsule, "ClawL", new Vector3(0f, -0.35f, 0f), new Vector3(0.18f, 0.38f, 0.18f), bodyColor * 0.8f, litShader);
+                CreateCustomMeshPart(legL, "ClawL",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.08f, 0.14f, 0.76f),
+                    new Vector3(0f, -0.35f, 0f), Vector3.one, bodyColor * 0.8f, litShader);
                 var legR = CreatePivot(bodyPivot, "HindLegR", new Vector3(0.28f, -0.25f, -0.25f));
-                CreatePart(legR, PrimitiveType.Capsule, "ClawR", new Vector3(0f, -0.35f, 0f), new Vector3(0.18f, 0.38f, 0.18f), bodyColor * 0.8f, litShader);
+                CreateCustomMeshPart(legR, "ClawR",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.08f, 0.14f, 0.76f),
+                    new Vector3(0f, -0.35f, 0f), Vector3.one, bodyColor * 0.8f, litShader);
 
                 var tail = CreatePivot(bodyPivot, "Tail", new Vector3(0f, 0.05f, -0.72f));
-                CreatePart(tail, PrimitiveType.Cube, "TailShaft", new Vector3(0f, 0.12f, -0.38f), new Vector3(0.14f, 0.14f, 0.82f), bodyColor * 1.1f, litShader, null, new Vector3(20f, 0f, 0f));
+                CreateCustomMeshPart(tail, "TailShaft",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.02f, 0.10f, 0.85f),
+                    new Vector3(0f, 0.12f, -0.38f), Vector3.one, bodyColor * 1.1f, litShader, null, new Vector3(-70f, 0f, 0f));
 
                 var anim = root.AddComponent<ProceduralActorAnimator>();
                 anim.ConfigureBeast(bodyPivot, wingL, wingR, legL, legR, null, tail);
@@ -197,26 +517,32 @@ namespace ShroudedRuins.View
             else
             {
                 // Fanged Quadruped
-                CreatePart(bodyPivot, PrimitiveType.Cube, "QuadTorso", Vector3.zero, new Vector3(0.84f, 0.68f, 1.48f), bodyColor, litShader);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "Mane", new Vector3(0f, 0.22f, 0.45f), new Vector3(0.98f, 0.56f, 0.56f), bodyColor * 1.25f, litShader);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "BeastHead", new Vector3(0f, 0.20f, 0.92f), new Vector3(0.56f, 0.48f, 0.58f), bodyColor * 1.15f, litShader);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.30f, 1.20f), new Vector3(0.40f, 0.10f, 0.08f), Color.red, litShader, eyeGlow);
-                CreatePart(bodyPivot, PrimitiveType.Cube, "FangL", new Vector3(-0.18f, -0.02f, 1.18f), new Vector3(0.07f, 0.24f, 0.07f), boneColor, litShader, null, new Vector3(15f, 0f, 0f));
-                CreatePart(bodyPivot, PrimitiveType.Cube, "FangR", new Vector3(0.18f, -0.02f, 1.18f), new Vector3(0.07f, 0.24f, 0.07f), boneColor, litShader, null, new Vector3(15f, 0f, 0f));
-                CreatePart(bodyPivot, PrimitiveType.Cube, "DorsalSpine1", new Vector3(0f, 0.45f, 0.05f), new Vector3(0.10f, 0.28f, 0.20f), boneColor, litShader, null, new Vector3(-25f, 0f, 0f));
-                CreatePart(bodyPivot, PrimitiveType.Cube, "DorsalSpine2", new Vector3(0f, 0.42f, -0.35f), new Vector3(0.08f, 0.24f, 0.18f), boneColor, litShader, null, new Vector3(-25f, 0f, 0f));
+                CreateCustomMeshPart(bodyPivot, "QuadTorso",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(8, 0.36f, 0.50f, 1.48f),
+                    Vector3.zero, Vector3.one, bodyColor, litShader, null, new Vector3(90f, 0f, 0f));
+                CreatePart(bodyPivot, PrimitiveType.Sphere, "Mane", new Vector3(0f, 0.18f, 0.45f), new Vector3(0.95f, 0.72f, 0.66f), bodyColor * 1.25f, litShader);
+                CreatePart(bodyPivot, PrimitiveType.Cube, "BeastHead", new Vector3(0f, 0.20f, 0.92f), new Vector3(0.54f, 0.46f, 0.56f), bodyColor * 1.15f, litShader);
+                CreatePart(bodyPivot, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.30f, 1.18f), new Vector3(0.40f, 0.09f, 0.08f), Color.red, litShader, eyeGlow);
+                CreateCustomMeshPart(bodyPivot, "FangL",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(5, 0.01f, 0.05f, 0.26f),
+                    new Vector3(-0.18f, -0.02f, 1.18f), Vector3.one, boneColor, litShader, null, new Vector3(15f, 0f, 0f));
+                CreateCustomMeshPart(bodyPivot, "FangR",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(5, 0.01f, 0.05f, 0.26f),
+                    new Vector3(0.18f, -0.02f, 1.18f), Vector3.one, boneColor, litShader, null, new Vector3(15f, 0f, 0f));
 
                 var legFL = CreatePivot(bodyPivot, "LegFL", new Vector3(-0.34f, -0.18f, 0.48f));
-                CreatePart(legFL, PrimitiveType.Cube, "MeshFL", new Vector3(0f, -0.36f, 0f), new Vector3(0.22f, 0.76f, 0.22f), bodyColor * 0.85f, litShader);
+                CreateCustomMeshPart(legFL, "MeshFL", ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.08f, 0.14f, 0.76f), new Vector3(0f, -0.36f, 0f), Vector3.one, bodyColor * 0.85f, litShader);
                 var legFR = CreatePivot(bodyPivot, "LegFR", new Vector3(0.34f, -0.18f, 0.48f));
-                CreatePart(legFR, PrimitiveType.Cube, "MeshFR", new Vector3(0f, -0.36f, 0f), new Vector3(0.22f, 0.76f, 0.22f), bodyColor * 0.85f, litShader);
+                CreateCustomMeshPart(legFR, "MeshFR", ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.08f, 0.14f, 0.76f), new Vector3(0f, -0.36f, 0f), Vector3.one, bodyColor * 0.85f, litShader);
                 var legBL = CreatePivot(bodyPivot, "LegBL", new Vector3(-0.34f, -0.18f, -0.52f));
-                CreatePart(legBL, PrimitiveType.Cube, "MeshBL", new Vector3(0f, -0.36f, 0f), new Vector3(0.22f, 0.76f, 0.22f), bodyColor * 0.85f, litShader);
+                CreateCustomMeshPart(legBL, "MeshBL", ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.08f, 0.14f, 0.76f), new Vector3(0f, -0.36f, 0f), Vector3.one, bodyColor * 0.85f, litShader);
                 var legBR = CreatePivot(bodyPivot, "LegBR", new Vector3(0.34f, -0.18f, -0.52f));
-                CreatePart(legBR, PrimitiveType.Cube, "MeshBR", new Vector3(0f, -0.36f, 0f), new Vector3(0.22f, 0.76f, 0.22f), bodyColor * 0.85f, litShader);
+                CreateCustomMeshPart(legBR, "MeshBR", ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.08f, 0.14f, 0.76f), new Vector3(0f, -0.36f, 0f), Vector3.one, bodyColor * 0.85f, litShader);
 
                 var tail = CreatePivot(bodyPivot, "Tail", new Vector3(0f, 0.12f, -0.75f));
-                CreatePart(tail, PrimitiveType.Cube, "TailMesh", new Vector3(0f, 0.08f, -0.36f), new Vector3(0.14f, 0.14f, 0.74f), bodyColor * 1.1f, litShader, null, new Vector3(22f, 0f, 0f));
+                CreateCustomMeshPart(tail, "TailMesh",
+                    ProceduralMeshLibrary.CreateTaperedFrustumMesh(6, 0.02f, 0.09f, 0.76f),
+                    new Vector3(0f, 0.08f, -0.36f), Vector3.one, bodyColor * 1.1f, litShader, null, new Vector3(-68f, 0f, 0f));
 
                 var anim = root.AddComponent<ProceduralActorAnimator>();
                 anim.ConfigureBeast(bodyPivot, legFL, legFR, legBL, legBR, null, tail);
@@ -245,6 +571,30 @@ namespace ShroudedRuins.View
             return go.transform;
         }
 
+        private static GameObject CreateCustomMeshPart(
+            Transform parent,
+            string name,
+            Mesh mesh,
+            Vector3 localPos,
+            Vector3 scale,
+            Color color,
+            Shader shader,
+            Color? emission = null,
+            Vector3? euler = null)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            if (euler.HasValue) go.transform.localRotation = Quaternion.Euler(euler.Value);
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            ApplyMaterial(mr, color, shader, emission);
+            return go;
+        }
+
         private static GameObject CreatePart(
             Transform parent,
             PrimitiveType type,
@@ -270,19 +620,75 @@ namespace ShroudedRuins.View
                 else Object.DestroyImmediate(col);
             }
 
-            var r = go.GetComponent<Renderer>();
-            if (r != null && shader != null)
-            {
-                var mat = new Material(shader);
-                mat.color = color;
-                if (emission.HasValue)
-                {
-                    mat.EnableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", emission.Value);
-                }
-                r.sharedMaterial = mat;
-            }
+            ApplyMaterial(go.GetComponent<Renderer>(), color, shader, emission);
             return go;
+        }
+
+        private static void ApplyMaterial(Renderer r, Color color, Shader shader, Color? emission)
+        {
+            if (r == null || shader == null) return;
+            var mat = new Material(shader);
+            mat.color = color;
+            if (emission.HasValue)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission.Value);
+            }
+            r.sharedMaterial = mat;
+        }
+    }
+
+    /// <summary>
+    /// Automatically replaces legacy capsule/cube placeholders in existing scenes at runtime startup.
+    /// </summary>
+    public static class RuntimeProceduralVisualBootstrap
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void UpgradeLegacySceneVisuals()
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var actors = Object.FindObjectsByType<EntityActorTag>(FindObjectsSortMode.None);
+            foreach (var actor in actors)
+            {
+                if (actor == null) continue;
+                Transform t = actor.transform;
+
+                if (t.Find("RobeBody") != null)
+                {
+                    DisableLegacyParts(t, "RobeBody", "BronzeBelt", "Head", "HairCrown", "BackSpiritSword");
+                    ProceduralModelFactory.BuildStylizedHumanoid(t, "Procedural_CultivatorHero", HumanoidStyle.CultivatorHero,
+                        new Color(0.11f, 0.11f, 0.14f), new Color(0.85f, 0.68f, 0.26f), litShader, withAuraRing: true);
+                }
+                else if (t.Find("Robe") != null)
+                {
+                    DisableLegacyParts(t, "Robe", "Head");
+                    HumanoidStyle style = actor.NpcId switch
+                    {
+                        "npc_shiyunfeng" => HumanoidStyle.ElderBambooHat,
+                        "npc_shilinhu" => HumanoidStyle.HunterBronze,
+                        "npc_shihao" => HumanoidStyle.YoungProdigy,
+                        "npc_yefan" => HumanoidStyle.ScholarAzure,
+                        "npc_chufeng" => HumanoidStyle.CultivatorHero,
+                        _ => HumanoidStyle.HunterBronze
+                    };
+                    ProceduralModelFactory.BuildStylizedHumanoid(t, $"Procedural_{t.name}", style,
+                        new Color(0.24f, 0.30f, 0.42f), new Color(0.86f, 0.70f, 0.30f), litShader, withAuraRing: actor.RealmLevel >= 5);
+                }
+                else if (t.Find("ArmorTorso") != null)
+                {
+                    DisableLegacyParts(t, "ArmorTorso", "ShoulderPlates", "CrimsonVisor");
+                    ProceduralModelFactory.BuildStylizedBeast(t, t.name, actor.RealmLevel, litShader);
+                }
+            }
+        }
+
+        private static void DisableLegacyParts(Transform parent, params string[] names)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                var child = parent.Find(names[i]);
+                if (child != null) Object.Destroy(child.gameObject);
+            }
         }
     }
 
@@ -379,7 +785,7 @@ namespace ShroudedRuins.View
         {
             if (_actorTag != null && evt.TargetId == _actorTag.Id)
             {
-                _hitFlashTimer = 0.16f;
+                _hitFlashTimer = 0.18f;
             }
         }
 
@@ -417,27 +823,27 @@ namespace ShroudedRuins.View
 
             if (bodyPivot != null)
             {
-                float lean = _combatState == CombatState.Windup ? -14f :
-                             _combatState == CombatState.Active ? 18f :
-                             _combatState == CombatState.Staggered ? -20f : 6f * speedFactor;
+                float lean = _combatState == CombatState.Windup ? -16f :
+                             _combatState == CombatState.Active ? 22f :
+                             _combatState == CombatState.Staggered ? -24f : 7f * speedFactor;
                 bodyPivot.localRotation = Quaternion.Euler(lean, 0f, 0f);
-                bodyPivot.localPosition = new Vector3(0f, 0.10f + breath, 0f);
+                bodyPivot.localPosition = new Vector3(0f, 0.08f + breath, 0f);
             }
 
             if (limbC != null) limbC.localRotation = Quaternion.Euler(swing, 0f, 0f);
             if (limbD != null) limbD.localRotation = Quaternion.Euler(-swing, 0f, 0f);
             if (limbA != null)
             {
-                float armLRot = _combatState == CombatState.Charging ? -70f : -swing * 0.85f;
-                limbA.localRotation = Quaternion.Euler(armLRot, 0f, _combatState == CombatState.Charging ? 20f : 0f);
+                float armLRot = _combatState == CombatState.Charging ? -75f : -swing * 0.85f;
+                limbA.localRotation = Quaternion.Euler(armLRot, 0f, _combatState == CombatState.Charging ? 22f : 0f);
             }
             if (limbB != null)
             {
                 float armRRot = _combatState switch
                 {
-                    CombatState.Charging => -95f,
-                    CombatState.Windup => -135f,
-                    CombatState.Active => 55f,
+                    CombatState.Charging => -105f,
+                    CombatState.Windup => -145f,
+                    CombatState.Active => 65f,
                     CombatState.Staggered => -35f,
                     _ => swing * 0.85f
                 };
@@ -445,7 +851,7 @@ namespace ShroudedRuins.View
             }
             if (tailOrCloak != null)
             {
-                tailOrCloak.localRotation = Quaternion.Euler(8f + 16f * speedFactor + Mathf.Sin(_phase) * 5f, 0f, 0f);
+                tailOrCloak.localRotation = Quaternion.Euler(10f * speedFactor + Mathf.Sin(_phase) * 4f, 0f, 0f);
             }
         }
 
@@ -454,8 +860,8 @@ namespace ShroudedRuins.View
             float stride = Mathf.Sin(_phase) * Mathf.Lerp(8f, 32f, speedFactor);
             if (bodyPivot != null)
             {
-                float lunge = _combatState == CombatState.Windup ? -12f :
-                              _combatState == CombatState.Active ? 16f : 0f;
+                float lunge = _combatState == CombatState.Windup ? -14f :
+                              _combatState == CombatState.Active ? 18f : 0f;
                 bodyPivot.localRotation = Quaternion.Euler(lunge, 0f, Mathf.Sin(_phase * 0.5f) * 2.5f);
             }
 
@@ -475,7 +881,7 @@ namespace ShroudedRuins.View
                 if (r == null) continue;
                 r.GetPropertyBlock(_mpb);
                 if (active)
-                    _mpb.SetColor(EmissionColorProp, new Color(1.8f, 0.9f, 0.6f));
+                    _mpb.SetColor(EmissionColorProp, new Color(2.0f, 1.0f, 0.6f));
                 else
                     _mpb.Clear();
                 r.SetPropertyBlock(_mpb);
