@@ -39,6 +39,7 @@ namespace ShroudedRuins.Core
         public float SamsaraMastery;
         public List<PathRealmEntry> PathRealms = new List<PathRealmEntry>();
         public List<ItemCountEntry> InventoryItems = new List<ItemCountEntry>();
+        public List<string> UnlockedAchievements = new List<string>();
     }
 
     [Serializable]

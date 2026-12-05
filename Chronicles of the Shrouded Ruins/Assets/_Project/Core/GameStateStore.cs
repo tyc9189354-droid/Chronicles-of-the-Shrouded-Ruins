@@ -44,6 +44,7 @@ namespace ShroudedRuins.Core
         public IReadOnlyDictionary<string, int> InventoryItems => _inventoryItems;
         public IReadOnlyCollection<string> KarmaFlags => _karmaFlags;
         public IReadOnlyDictionary<string, int> NpcAffinities => _npcAffinities;
+        public IReadOnlyCollection<string> UnlockedAchievements => _unlockedAchievements;
 
         internal readonly Dictionary<CultivationPathType, int> _pathRealms = new Dictionary<CultivationPathType, int>();
         internal readonly Dictionary<string, LearnedTechniqueState> _techniques = new Dictionary<string, LearnedTechniqueState>();
@@ -52,6 +53,7 @@ namespace ShroudedRuins.Core
         internal readonly HashSet<string> _karmaFlags = new HashSet<string>();
         internal readonly Dictionary<string, int> _npcAffinities = new Dictionary<string, int>();
         internal readonly Dictionary<(EntityId, EntityId), int> _pairAffinities = new Dictionary<(EntityId, EntityId), int>();
+        internal readonly HashSet<string> _unlockedAchievements = new HashSet<string>();
 
         public int GetRealmLevel(CultivationPathType path) => _pathRealms.TryGetValue(path, out var lvl) ? lvl : 0;
 
@@ -148,6 +150,11 @@ namespace ShroudedRuins.Core
         {
             if (!a.IsValid || !b.IsValid || a == b) return;
             SetPairAffinity(a, b, _state.GetPairAffinity(a, b) + delta);
+        }
+
+        public bool UnlockAchievement(string achievementId)
+        {
+            return !string.IsNullOrEmpty(achievementId) && _state._unlockedAchievements.Add(achievementId);
         }
 
         public void ResetForNewRun(bool keepSamsaraInheritance)

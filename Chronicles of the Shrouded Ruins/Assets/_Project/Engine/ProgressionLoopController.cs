@@ -26,6 +26,7 @@ namespace ShroudedRuins.Engine
         private CultivationSystem _cultivationSystem;
         private TribulationSystem _tribulationSystem;
         private SamsaraSystem _samsaraSystem;
+        private AchievementSystem _achievementSystem;
         private SaveSystem _saveSystem;
 
         private EntityActorTag _playerActor;
@@ -46,6 +47,7 @@ namespace ShroudedRuins.Engine
             _cultivationSystem = new CultivationSystem(ctx.Bus, ctx.StateStore);
             _tribulationSystem = new TribulationSystem(ctx.Clock, ctx.Bus);
             _samsaraSystem = new SamsaraSystem(ctx.Bus, ctx.StateStore, _saveSystem);
+            _achievementSystem = new AchievementSystem(ctx.Bus, ctx.StateStore);
 
             var actors = FindObjectsByType<EntityActorTag>(FindObjectsSortMode.None);
             for (int i = 0; i < actors.Length; i++)
@@ -54,6 +56,7 @@ namespace ShroudedRuins.Engine
                 {
                     _playerActor = actors[i];
                     _samsaraSystem.SetPlayerId(_playerActor.Id);
+                    _achievementSystem.SetPlayerId(_playerActor.Id);
                     break;
                 }
             }
@@ -73,6 +76,8 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Subscribe<EntityDefeatedEvent>(OnEntityDefeated);
             ctx.Bus.Subscribe<LocomotionStateChangedEvent>(OnLocomotionChanged);
             ctx.Bus.Subscribe<CombatStateChangedEvent>(OnCombatStateChanged);
+            ctx.Bus.Subscribe<UiSaveGameRequestEvent>(OnUiSaveGame);
+            ctx.Bus.Subscribe<UiQuitGameRequestEvent>(OnUiQuitGame);
         }
 
         private void OnDestroy()
@@ -88,9 +93,12 @@ namespace ShroudedRuins.Engine
                 ctx.Bus.Unsubscribe<EntityDefeatedEvent>(OnEntityDefeated);
                 ctx.Bus.Unsubscribe<LocomotionStateChangedEvent>(OnLocomotionChanged);
                 ctx.Bus.Unsubscribe<CombatStateChangedEvent>(OnCombatStateChanged);
+                ctx.Bus.Unsubscribe<UiSaveGameRequestEvent>(OnUiSaveGame);
+                ctx.Bus.Unsubscribe<UiQuitGameRequestEvent>(OnUiQuitGame);
             }
             _tribulationSystem?.Dispose();
             _samsaraSystem?.Dispose();
+            _achievementSystem?.Dispose();
         }
 
         private void Update()
@@ -270,6 +278,50 @@ namespace ShroudedRuins.Engine
             {
                 _characterSystem?.InitializeNewLife(_playerActor.Id, origins, constitutions);
             }
+        }
+
+        private void OnUiSaveGame(UiSaveGameRequestEvent evt)
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx == null || _saveSystem == null) return;
+
+            var snap = ctx.StateStore.Snapshot;
+            var runData = new RunSaveData
+            {
+                OriginId = snap.OriginId,
+                CurrentEra = snap.CurrentEra,
+                CurrentNodeId = snap.CurrentNodeId,
+                LifespanRemainingYears = snap.LifespanRemainingYears,
+                DaoPurity = snap.DaoPurity,
+                Impurities = snap.Impurities,
+                SamsaraMastery = snap.SamsaraMastery,
+                UnlockedAchievements = new List<string>(snap.UnlockedAchievements)
+            };
+            foreach (var kv in snap.PathRealms)
+            {
+                runData.PathRealms.Add(new PathRealmEntry { Path = kv.Key, Level = kv.Value });
+            }
+            foreach (var kv in snap.InventoryItems)
+            {
+                runData.InventoryItems.Add(new ItemCountEntry { ItemId = kv.Key, Count = kv.Value });
+            }
+
+            _saveSystem.SaveRun(runData);
+            ctx.Bus.Publish(new GameSavedEvent
+            {
+                SavePath = _saveSystem.RunFilePath,
+                SavedAtText = System.DateTime.Now.ToString("HH:mm:ss")
+            });
+            Debug.Log($"[SaveSystem] 存檔成功：{_saveSystem.RunFilePath}");
+        }
+
+        private void OnUiQuitGame(UiQuitGameRequestEvent evt)
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         private (List<OriginSO> origins, List<ConstitutionSO> constitutions) ResolveOriginAndConstitutionPools()

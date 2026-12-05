@@ -125,14 +125,6 @@ namespace ShroudedRuins.Engine
 
         private void Update()
         {
-            // Allow Escape to toggle cursor lock for easy testing in Editor
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-            {
-                bool locked = Cursor.lockState == CursorLockMode.Locked;
-                Cursor.lockState = locked ? CursorLockMode.None : CursorLockMode.Locked;
-                Cursor.visible = locked;
-            }
-
             Vector2 move = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
             Vector2 look = _lookAction != null ? _lookAction.ReadValue<Vector2>() : Vector2.zero;
             bool sprint = _sprintAction != null && _sprintAction.IsPressed();

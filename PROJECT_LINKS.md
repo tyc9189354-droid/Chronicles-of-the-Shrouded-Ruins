@@ -63,6 +63,10 @@
 | `UiKarmaChoiceRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/WorldSceneStreamer.cs` |
 | `UiTravelNodeRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/WorldSceneStreamer.cs` |
 | `UiRestartRunRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/CombatLoopController.cs`, `Engine/ProgressionLoopController.cs`, `Engine/WorldSceneStreamer.cs` |
+| `UiSaveGameRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/ProgressionLoopController.cs` |
+| `UiQuitGameRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/ProgressionLoopController.cs` |
+| `GameSavedEvent` | `Core/P4Contracts.cs` | `Engine/ProgressionLoopController.cs` | `View/HudController.cs` |
+| `AchievementUnlockedEvent` | `Core/P4Contracts.cs` | `Systems/AchievementSystem.cs` | `View/HudController.cs` |
 | `EnterRiverOfTimeRequestEvent` | `Core/RiverOfTimeContracts.cs` | （待 UI / 觸發器發布） | （待串接 `WorldSceneStreamer`） |
 | `CompleteRiverCrossingRequestEvent` | `Core/RiverOfTimeContracts.cs` | （待 UI / 觸發器發布） | `Engine/WorldSceneStreamer.cs` |
 | `RiverOfTimeStateChangedEvent` | `Core/RiverOfTimeContracts.cs` | `Systems/RiverOfTimeSystem.cs` | `View/HudController.cs` |
@@ -118,6 +122,7 @@
 | 檔案 | 主要型別 | 直接依賴（Depends On） | 被誰依賴（Depended By） |
 | :--- | :--- | :--- | :--- |
 | `Systems/ActionCombatSystem.cs` | `ActionCombatSystem` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameClock.cs`, `Core/GameStateStore.cs`, `Core/ModifierPipeline.cs`, `Core/TechniqueParamResolver.cs`, `Data/GameEnums.cs`, `Data/TechniqueSO.cs` | `Engine/CombatLoopController.cs`, `Engine/FormationFieldController.cs`, `Engine/HitboxDriver.cs`, `Engine/TribulationController.cs`, `Tests/EditMode/ActionCombatSystemTests.cs`, `Tests/EditMode/SamsaraAndCultivationTests.cs` |
+| `Systems/AchievementSystem.cs` | `AchievementSystem` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameStateStore.cs`, `Core/P3Contracts.cs`, `Core/P4Contracts.cs`, `Core/RiverOfTimeContracts.cs`, `Data/GameEnums.cs` | `Engine/ProgressionLoopController.cs`, `Tests/EditMode/KarmaAndWorldMapTests.cs` |
 | `Systems/CharacterSystem.cs` | `CharacterSystem` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameClock.cs`, `Core/GameStateStore.cs`, `Core/ModifierPipeline.cs`, `Data/CommonDataStructs.cs`, `Data/ConstitutionSO.cs`, `Data/GameEnums.cs`, `Data/OriginSO.cs` | `Engine/ProgressionLoopController.cs` |
 | `Systems/CultivationSystem.cs` | `CultivationSystem` | `Core/EventBus.cs`, `Core/GameStateStore.cs`, `Core/P3Contracts.cs`, `Data/CultivationPathSO.cs`, `Data/GameEnums.cs` | `Engine/ProgressionLoopController.cs`, `Tests/EditMode/SamsaraAndCultivationTests.cs` |
 | `Systems/EnemyAiSystem.cs` | `AiBehaviorState`, `EnemyAiSystem` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameClock.cs` | `Engine/CombatLoopController.cs` |
@@ -176,3 +181,17 @@
 - `Assets/_Project/Data/Assets/**/*.asset` ← 由 `Data/Editor/DefaultGameDataAssetGenerator.cs` 生成，並由 `P4WorldSceneBuilder.cs` 掛載至 `ProgressionLoopController`、`CombatLoopController`、`WorldSceneStreamer`、`KarmaNpcInteractable`
 - `Assets/SourceFiles/InputSystem/InputSystem_Actions.inputactions` ← 由 `Engine/InputIntentAdapter.cs` 與場景建構器掛載
 - `Assets/_Project/GeneratedWorld/*.asset` / `*.terrainlayer` / `WorldSkybox.mat` ← 由 `View/Editor/P4WorldSceneBuilder.cs` 生成
+
+### 8. 獨立啟動器與版本對齊（`Launcher/`・獨立於 Unity 編譯）
+
+| 檔案 | 主要型別 / 用途 | 直接依賴（Depends On） | 被誰依賴（Depended By） |
+| :--- | :--- | :--- | :--- |
+| `Launcher/manifest.json` | 遠端／本地版本與檔案 SHA-256 清單規格 | 無 | `Launcher/LauncherForm.cs`, `Launcher/ManifestComparer.cs` |
+| `Launcher/Generate-Manifest.ps1` | 掃描 `Build/` 並計算 SHA-256 生成 `manifest.json` | `Build/` 打包產物 | `Launcher/manifest.json`, `Launcher/Publish-Release.ps1` |
+| `Launcher/Publish-Release.ps1` | 呼叫 `Generate-Manifest.ps1` 並透過 `gh` 分批上傳 `Build/` 至 GitHub Release | `Launcher/Generate-Manifest.ps1`, `Build/` | GitHub Releases |
+| `Launcher/launcher.config.json` | 遠端 `manifest.json` URL 與遊戲目錄設定 | 無 | `Launcher/Program.cs` |
+| `Launcher/UpdateManifest.cs` | `UpdateManifest`, `ManifestFileEntry`, `LauncherConfig` | 無 | `Launcher/ManifestComparer.cs`, `Launcher/UpdateDownloader.cs`, `Launcher/LauncherForm.cs`, `Launcher/Program.cs` |
+| `Launcher/ManifestComparer.cs` | `UpdatePlan`, `ManifestComparer`（SHA-256 比對與閾值判定） | `Launcher/UpdateManifest.cs` | `Launcher/UpdateDownloader.cs`, `Launcher/LauncherForm.cs`, `Launcher/Program.cs` |
+| `Launcher/UpdateDownloader.cs` | `UpdateProgress`, `UpdateDownloader`（`.tmp` 下載＋SHA-256 校驗＋原子替換） | `Launcher/ManifestComparer.cs`, `Launcher/UpdateManifest.cs` | `Launcher/LauncherForm.cs` |
+| `Launcher/LauncherForm.cs` | `LauncherForm`（進度條視窗＋大更新確認彈窗＋啟動遊戲） | `Launcher/ManifestComparer.cs`, `Launcher/UpdateDownloader.cs`, `Launcher/UpdateManifest.cs` | `Launcher/Program.cs` |
+| `Launcher/Program.cs` | `Program`（進入點與 `--self-test` 離線測試） | `Launcher/LauncherForm.cs`, `Launcher/ManifestComparer.cs`, `Launcher/UpdateManifest.cs` | 獨立執行檔 `ShroudedRuins.Launcher.exe` |

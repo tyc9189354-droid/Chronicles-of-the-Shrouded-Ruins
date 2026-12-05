@@ -44,6 +44,7 @@ namespace ShroudedRuins.Systems
         private readonly EventBus _eventBus;
         private readonly GameStateStore _stateStore;
         private readonly Dictionary<EntityId, CombatActor> _actors = new Dictionary<EntityId, CombatActor>();
+        private readonly List<CombatActor> _tickBuffer = new List<CombatActor>();
 
         public float InputBufferWindow { get; set; } = 0.25f;
         public float StaggerDuration { get; set; } = 0.45f;
@@ -292,8 +293,13 @@ namespace ShroudedRuins.Systems
             float dt = _clock.CombatDeltaTime;
             if (dt <= 0f) return;
 
-            foreach (var actor in _actors.Values)
+            _tickBuffer.Clear();
+            foreach (var a in _actors.Values) _tickBuffer.Add(a);
+
+            for (int i = 0; i < _tickBuffer.Count; i++)
             {
+                var actor = _tickBuffer[i];
+                if (!_actors.ContainsKey(actor.Id)) continue;
                 TickActorCooldowns(actor, dt);
 
                 if (actor.InCombatTimer > 0f)

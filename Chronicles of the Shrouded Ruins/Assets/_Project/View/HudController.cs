@@ -39,6 +39,10 @@ namespace ShroudedRuins.View
         private GameObject _starMapPanel;
         private GameObject _karmaPanel;
         private GameObject _deathPanel;
+        private GameObject _pauseMenuPanel;
+        private GameObject _achievementsPanel;
+        private Text _achievementsListText;
+        private Text _pauseSaveHintText;
         private Text _karmaTitleText;
         private Text _karmaPromptText;
         private Button[] _karmaButtons;
@@ -86,6 +90,8 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<MeditationCompletedEvent>(OnMeditationCompleted);
                 ctx.Bus.Subscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
                 ctx.Bus.Subscribe<FlightRejectedEvent>(OnFlightRejected);
+                ctx.Bus.Subscribe<GameSavedEvent>(OnGameSaved);
+                ctx.Bus.Subscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
             }
         }
 
@@ -110,11 +116,19 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<MeditationCompletedEvent>(OnMeditationCompleted);
             ctx.Bus.Unsubscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
             ctx.Bus.Unsubscribe<FlightRejectedEvent>(OnFlightRejected);
+            ctx.Bus.Unsubscribe<GameSavedEvent>(OnGameSaved);
+            ctx.Bus.Unsubscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
         }
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame && _starMapPanel != null)
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                HandleEscapePressed();
+            }
+
+            if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame && _starMapPanel != null
+                && (_pauseMenuPanel == null || !_pauseMenuPanel.activeSelf))
             {
                 _starMapPanel.SetActive(!_starMapPanel.activeSelf);
                 UpdateCursorForPanels();
@@ -334,11 +348,79 @@ namespace ShroudedRuins.View
             _feedTimer = 2.6f;
         }
 
+        private void OnGameSaved(GameSavedEvent evt)
+        {
+            if (_pauseSaveHintText != null)
+            {
+                _pauseSaveHintText.text = $"已於 {evt.SavedAtText} 存檔成功";
+            }
+            if (_combatFeedText != null)
+            {
+                _combatFeedText.color = JadeGreen;
+                _combatFeedText.text = $"【存檔成功】進度已寫入 ({evt.SavedAtText})";
+                _feedTimer = 2.4f;
+            }
+        }
+
+        private void OnAchievementUnlocked(AchievementUnlockedEvent evt)
+        {
+            if (_combatFeedText != null)
+            {
+                _combatFeedText.color = BronzeGold;
+                _combatFeedText.text = $"【成就達成】{evt.Title} — {evt.Description}";
+                _feedTimer = 3.2f;
+            }
+            if (_achievementsPanel != null && _achievementsPanel.activeSelf)
+            {
+                RefreshAchievementsList();
+            }
+        }
+
+        private void HandleEscapePressed()
+        {
+            if (_deathPanel != null && _deathPanel.activeSelf) return;
+
+            if (_achievementsPanel != null && _achievementsPanel.activeSelf)
+            {
+                _achievementsPanel.SetActive(false);
+                if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(true);
+                UpdateCursorForPanels();
+                return;
+            }
+
+            if (_starMapPanel != null && _starMapPanel.activeSelf)
+            {
+                _starMapPanel.SetActive(false);
+                UpdateCursorForPanels();
+                return;
+            }
+
+            if (_karmaPanel != null && _karmaPanel.activeSelf)
+            {
+                _karmaPanel.SetActive(false);
+                UpdateCursorForPanels();
+                return;
+            }
+
+            if (_pauseMenuPanel != null)
+            {
+                bool nextOpen = !_pauseMenuPanel.activeSelf;
+                _pauseMenuPanel.SetActive(nextOpen);
+                if (_pauseSaveHintText != null) _pauseSaveHintText.text = string.Empty;
+                UpdateCursorForPanels();
+            }
+        }
+
         private void UpdateCursorForPanels()
         {
-            bool anyOpen = (_starMapPanel != null && _starMapPanel.activeSelf)
+            bool pauseOpen = (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
+                          || (_achievementsPanel != null && _achievementsPanel.activeSelf);
+            bool anyOpen = pauseOpen
+                        || (_starMapPanel != null && _starMapPanel.activeSelf)
                         || (_karmaPanel != null && _karmaPanel.activeSelf)
                         || (_deathPanel != null && _deathPanel.activeSelf);
+
+            GameRuntimeContext.Instance?.Clock.SetCombatPaused(pauseOpen);
             Cursor.lockState = anyOpen ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = anyOpen;
         }
@@ -527,6 +609,59 @@ namespace ShroudedRuins.View
             CreateText(_deathPanel.transform, "DeathDesc", "輪迴法門尚未修成（未達 100%），無法重入輪迴。\n此世修為與因果已隨風而逝（按 N 可修習輪迴法門）。", 16, BronzeGold, TextAnchor.MiddleCenter, new Vector2(0f, -78f), new Vector2(460f, 70f));
             CreateButton(_deathPanel.transform, "重開一世", new Vector2(0f, -178f), new Vector2(220f, 46f), RestartNewRun);
             _deathPanel.SetActive(false);
+
+            // Esc Pause Menu Panel
+            _pauseMenuPanel = CreatePanel(canvasGo.transform, "PauseMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(380f, 360f));
+            CreateText(_pauseMenuPanel.transform, "PauseTitle", "【系統選單】", 24, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -20f), new Vector2(340f, 36f));
+            _pauseSaveHintText = CreateText(_pauseMenuPanel.transform, "SaveHint", "", 14, JadeGreen, TextAnchor.MiddleCenter, new Vector2(0f, -58f), new Vector2(340f, 24f));
+            CreateButton(_pauseMenuPanel.transform, "繼續遊戲", new Vector2(0f, -92f), new Vector2(260f, 44f), ResumeFromPauseMenu);
+            CreateButton(_pauseMenuPanel.transform, "立即存檔", new Vector2(0f, -150f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiSaveGameRequestEvent()));
+            CreateButton(_pauseMenuPanel.transform, "成就列表", new Vector2(0f, -208f), new Vector2(260f, 44f), OpenAchievementsPanel);
+            CreateButton(_pauseMenuPanel.transform, "離開遊戲", new Vector2(0f, -266f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiQuitGameRequestEvent()));
+            _pauseMenuPanel.SetActive(false);
+
+            // Achievements Panel
+            _achievementsPanel = CreatePanel(canvasGo.transform, "AchievementsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 420f));
+            CreateText(_achievementsPanel.transform, "AchTitle", "【成就錄】", 24, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -18f), new Vector2(520f, 36f));
+            _achievementsListText = CreateText(_achievementsPanel.transform, "AchList", "", 16, Color.white, TextAnchor.UpperLeft, new Vector2(0f, -66f), new Vector2(500f, 270f));
+            CreateButton(_achievementsPanel.transform, "返回選單", new Vector2(0f, -354f), new Vector2(200f, 42f), CloseAchievementsPanel);
+            _achievementsPanel.SetActive(false);
+        }
+
+        private void ResumeFromPauseMenu()
+        {
+            if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(false);
+            UpdateCursorForPanels();
+        }
+
+        private void OpenAchievementsPanel()
+        {
+            if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(false);
+            if (_achievementsPanel != null) _achievementsPanel.SetActive(true);
+            RefreshAchievementsList();
+            UpdateCursorForPanels();
+        }
+
+        private void CloseAchievementsPanel()
+        {
+            if (_achievementsPanel != null) _achievementsPanel.SetActive(false);
+            if (_pauseMenuPanel != null) _pauseMenuPanel.SetActive(true);
+            UpdateCursorForPanels();
+        }
+
+        private void RefreshAchievementsList()
+        {
+            if (_achievementsListText == null || GameRuntimeContext.Instance == null) return;
+            var unlocked = GameRuntimeContext.Instance.StateStore.Snapshot.UnlockedAchievements;
+            var sb = new StringBuilder();
+            for (int i = 0; i < AchievementCatalog.All.Length; i++)
+            {
+                var def = AchievementCatalog.All[i];
+                bool isUnlocked = unlocked.Contains(def.Id);
+                string tag = isUnlocked ? "<color=#D6AD5C>[已達成]</color>" : "<color=#888888>[未解鎖]</color>";
+                sb.AppendLine($"{tag} <b>{def.Title}</b> — {def.Description}\n");
+            }
+            _achievementsListText.text = sb.ToString();
         }
 
         private void RestartNewRun()

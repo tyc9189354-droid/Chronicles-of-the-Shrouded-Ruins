@@ -2,6 +2,7 @@
 **/[Ll]ibrary/
 **/[Tt]emp/
 **/[Oo]bj/
+**/[Bb]in/
 **/[Bb]uild/
 **/[Bb]uilds/
 **/[Ll]ogs/
@@ -34,6 +35,9 @@ sysinfo.txt
 *.unitypackage
 *.app
 crashlytics-build.properties
+Build/
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
 
 # OS junk
 .DS_Store

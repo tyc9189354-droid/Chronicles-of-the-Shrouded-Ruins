@@ -59,5 +59,27 @@ namespace ShroudedRuins.Tests.EditMode
             Object.DestroyImmediate(n1);
             Object.DestroyImmediate(n2);
         }
+
+        [Test]
+        public void AchievementSystem_UnlocksMilestonesViaEventBus()
+        {
+            var bus = new EventBus();
+            var store = new GameStateStore();
+            using var ach = new AchievementSystem(bus, store);
+            var player = new ShroudedRuins.Core.EntityId(1);
+            ach.SetPlayerId(player);
+
+            int unlockedCount = 0;
+            bus.Subscribe<AchievementUnlockedEvent>(_ => unlockedCount++);
+
+            bus.Publish(new EntityDefeatedEvent { EntityId = new ShroudedRuins.Core.EntityId(2), KillerId = player });
+            bus.Publish(new CultivationBreakthroughEvent { Path = CultivationPathType.LuanGu, NewRealmLevel = 1, Mode = BreakthroughMode.ExtremeRealm });
+            bus.Publish(new KarmaChoiceAppliedEvent { NpcId = "npc_shihao", NewAffinity = 25 });
+
+            Assert.AreEqual(4, unlockedCount); // first_blood, breakthrough, extreme_realm, karma_ally
+            Assert.IsTrue(store.Snapshot.UnlockedAchievements.Contains("ach_first_blood"));
+            Assert.IsTrue(store.Snapshot.UnlockedAchievements.Contains("ach_extreme_realm"));
+            Assert.IsTrue(store.Snapshot.UnlockedAchievements.Contains("ach_karma_ally"));
+        }
     }
 }
