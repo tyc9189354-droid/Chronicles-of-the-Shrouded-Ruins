@@ -2,6 +2,12 @@
 
 > **開發基準文件（Project & Architecture Spec）**
 > 本文件定義專案的核心遊戲規格、Unity 防耦合五層架構、系統邊界與開發優先順序，作為後續所有實作與 AI 協作的唯一基準。
+>
+> **強制修改規範（Pre-Edit Protocol）**：每次修改任何程式碼或資料前，**必須先查閱 [PROJECT_LINKS.md](file:///c:/D/Project/Chronicles%20of%20the%20Shrouded%20Ruins/PROJECT_LINKS.md)**，確認目標檔案的依賴關係、被依賴方與 `EventBus` 事件關聯後再進行修改；若新增或變更關聯，須同步更新 `PROJECT_LINKS.md`。
+>
+> **強制變更回報規範（Post-Edit Reporting）**：每次對本專案進行任何新增、修改或刪除後，回覆中**必須明確列出**：
+> 1. **更改的檔案清單**（含可點擊連結與變更摘要）
+> 2. **影響到的部分**（對照 `PROJECT_LINKS.md` 列出受波及的層級／模組、上下游依賴檔案、`EventBus` 發布與訂閱方，以及對應場景或資料資產）
 
 ---
 

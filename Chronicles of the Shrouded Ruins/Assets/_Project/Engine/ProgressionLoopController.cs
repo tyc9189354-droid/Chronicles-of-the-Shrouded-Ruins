@@ -1,0 +1,296 @@
+using System.Collections.Generic;
+using ShroudedRuins.Core;
+using ShroudedRuins.Data;
+using ShroudedRuins.Systems;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using EntityId = ShroudedRuins.Core.EntityId;
+
+namespace ShroudedRuins.Engine
+{
+    /// <summary>
+    /// Coordinates CharacterSystem, CultivationSystem (all 3 paths), TribulationSystem, and SamsaraSystem.
+    /// </summary>
+    public sealed class ProgressionLoopController : MonoBehaviour
+    {
+        [Header("Three-World Cultivation Paths")]
+        [SerializeField] private CultivationPathSO luanGuPath;
+        [SerializeField] private CultivationPathSO miJingPath;
+        [SerializeField] private CultivationPathSO jinHuaPath;
+        [Header("Character Creation Pools")]
+        [SerializeField] private List<OriginSO> originPool = new List<OriginSO>();
+        [SerializeField] private List<ConstitutionSO> constitutionPool = new List<ConstitutionSO>();
+        [SerializeField] private CombatLoopController combatLoop;
+
+        private CharacterSystem _characterSystem;
+        private CultivationSystem _cultivationSystem;
+        private TribulationSystem _tribulationSystem;
+        private SamsaraSystem _samsaraSystem;
+        private SaveSystem _saveSystem;
+
+        private EntityActorTag _playerActor;
+
+        public CultivationSystem Cultivation => _cultivationSystem;
+
+        private void Start()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx == null) return;
+
+            if (combatLoop == null) combatLoop = GetComponent<CombatLoopController>();
+
+            EnsurePaths();
+
+            _saveSystem = new SaveSystem();
+            _characterSystem = new CharacterSystem(ctx.Clock, ctx.Bus, ctx.StateStore);
+            _cultivationSystem = new CultivationSystem(ctx.Bus, ctx.StateStore);
+            _tribulationSystem = new TribulationSystem(ctx.Clock, ctx.Bus);
+            _samsaraSystem = new SamsaraSystem(ctx.Bus, ctx.StateStore, _saveSystem);
+
+            var actors = FindObjectsByType<EntityActorTag>(FindObjectsSortMode.None);
+            for (int i = 0; i < actors.Length; i++)
+            {
+                if (actors[i].IsPlayer)
+                {
+                    _playerActor = actors[i];
+                    _samsaraSystem.SetPlayerId(_playerActor.Id);
+                    break;
+                }
+            }
+
+            var (origins, constitutions) = ResolveOriginAndConstitutionPools();
+
+            if (_playerActor != null)
+            {
+                _characterSystem.InitializeNewLife(_playerActor.Id, origins, constitutions);
+            }
+
+            ctx.Bus.Subscribe<TribulationCompletedEvent>(OnTribulationCompleted);
+            ctx.Bus.Subscribe<CultivationBreakthroughEvent>(OnCultivationBreakthrough);
+            ctx.Bus.Subscribe<OnSamsaraResetEvent>(OnSamsaraReset);
+            ctx.Bus.Subscribe<UiRestartRunRequestEvent>(OnUiRestartRun);
+            ctx.Bus.Subscribe<HitResolvedEvent>(OnHitResolved);
+            ctx.Bus.Subscribe<EntityDefeatedEvent>(OnEntityDefeated);
+            ctx.Bus.Subscribe<LocomotionStateChangedEvent>(OnLocomotionChanged);
+            ctx.Bus.Subscribe<CombatStateChangedEvent>(OnCombatStateChanged);
+        }
+
+        private void OnDestroy()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx != null)
+            {
+                ctx.Bus.Unsubscribe<TribulationCompletedEvent>(OnTribulationCompleted);
+                ctx.Bus.Unsubscribe<CultivationBreakthroughEvent>(OnCultivationBreakthrough);
+                ctx.Bus.Unsubscribe<OnSamsaraResetEvent>(OnSamsaraReset);
+                ctx.Bus.Unsubscribe<UiRestartRunRequestEvent>(OnUiRestartRun);
+                ctx.Bus.Unsubscribe<HitResolvedEvent>(OnHitResolved);
+                ctx.Bus.Unsubscribe<EntityDefeatedEvent>(OnEntityDefeated);
+                ctx.Bus.Unsubscribe<LocomotionStateChangedEvent>(OnLocomotionChanged);
+                ctx.Bus.Unsubscribe<CombatStateChangedEvent>(OnCombatStateChanged);
+            }
+            _tribulationSystem?.Dispose();
+            _samsaraSystem?.Dispose();
+        }
+
+        private void Update()
+        {
+            _characterSystem?.TickLifespan();
+
+            if (_playerActor != null && _tribulationSystem != null)
+            {
+                _tribulationSystem.Tick(_playerActor.transform.position);
+            }
+
+            if (_cultivationSystem != null && GameRuntimeContext.Instance != null)
+            {
+                if (_cultivationSystem.TickMeditation(GameRuntimeContext.Instance.Clock.CombatDeltaTime))
+                {
+                    combatLoop?.HealPlayer(40f);
+                    var path = GetActiveEraPath();
+                    var pathSO = GetPathSO(path);
+                    if (_cultivationSystem.CanAttemptBreakthrough(pathSO, out _, out var tier))
+                    {
+                        Debug.Log($"[Cultivation] {pathSO.DisplayName} 修為圓滿！可按 B 渡劫突破至【{tier.RealmName}】");
+                    }
+                }
+            }
+
+            if (Keyboard.current == null || _playerActor == null) return;
+
+            // R = Start timed Meditation (can be interrupted by movement, combat, or DirectHit!)
+            if (Keyboard.current.rKey.wasPressedThisFrame && _cultivationSystem != null)
+            {
+                _cultivationSystem.StartMeditation(GetActiveEraPath(), expReward: 150f);
+            }
+
+            // B = Attempt Breakthrough with 3D Tribulation for current Era's path
+            if (Keyboard.current.bKey.wasPressedThisFrame && _cultivationSystem != null && _tribulationSystem != null)
+            {
+                var path = GetActiveEraPath();
+                var pathSO = GetPathSO(path);
+                if (_cultivationSystem.CanAttemptBreakthrough(pathSO, out int nextLvl, out var tier))
+                {
+                    _tribulationSystem.BeginTribulation(
+                        _playerActor.Id,
+                        path,
+                        nextLvl,
+                        BreakthroughMode.ExtremeRealm,
+                        tier.TribulationWaveCount,
+                        tier.TribulationDamageMultiplier);
+                }
+            }
+
+            // T = Quick test 3D Tribulation
+            if (Keyboard.current.tKey.wasPressedThisFrame && _tribulationSystem != null)
+            {
+                _tribulationSystem.BeginTribulation(_playerActor.Id, GetActiveEraPath(), 1, BreakthroughMode.ExtremeRealm, baseWaves: 3, baseDamageMultiplier: 1f);
+            }
+
+            // N = Train Samsara Technique (+25%)
+            if (Keyboard.current.nKey.wasPressedThisFrame && _cultivationSystem != null)
+            {
+                _cultivationSystem.TrainSamsaraTechnique(0.25f);
+            }
+        }
+
+        public CultivationPathType GetActiveEraPath()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx == null) return CultivationPathType.LuanGu;
+
+            return ctx.StateStore.Snapshot.CurrentEra switch
+            {
+                EraRealm.DaHuang => CultivationPathType.LuanGu,
+                EraRealm.Beidou => CultivationPathType.MiJing,
+                EraRealm.Kunlun => CultivationPathType.JinHua,
+                _ => CultivationPathType.LuanGu
+            };
+        }
+
+        private CultivationPathSO GetPathSO(CultivationPathType path)
+        {
+            return path switch
+            {
+                CultivationPathType.LuanGu => luanGuPath,
+                CultivationPathType.MiJing => miJingPath,
+                CultivationPathType.JinHua => jinHuaPath,
+                _ => luanGuPath
+            };
+        }
+
+        private void EnsurePaths()
+        {
+            if (luanGuPath == null) luanGuPath = CultivationPathCatalog.CreateRuntimePath(CultivationPathType.LuanGu);
+            if (miJingPath == null) miJingPath = CultivationPathCatalog.CreateRuntimePath(CultivationPathType.MiJing);
+            if (jinHuaPath == null) jinHuaPath = CultivationPathCatalog.CreateRuntimePath(CultivationPathType.JinHua);
+        }
+
+        private void OnHitResolved(HitResolvedEvent evt)
+        {
+            if (_playerActor == null) return;
+
+            if (evt.TargetId == _playerActor.Id && evt.TriggeredInterrupt)
+            {
+                _cultivationSystem?.InterruptMeditation();
+            }
+
+            if (evt.AttackerId == _playerActor.Id && _cultivationSystem != null && combatLoop != null)
+            {
+                int enemyRealm = combatLoop.GetActorRealmLevel(evt.TargetId);
+                float maxHp = Mathf.Max(1f, combatLoop.GetActorMaxHealth(evt.TargetId));
+                float hitCompletion = Mathf.Clamp01(evt.FinalDamage / maxHp) * 0.6f;
+                _cultivationSystem.GrantHigherRealmCombatExp(GetActiveEraPath(), enemyRealm, hitCompletion);
+            }
+        }
+
+        private void OnEntityDefeated(EntityDefeatedEvent evt)
+        {
+            if (_playerActor == null || evt.KillerId != _playerActor.Id) return;
+            if (_cultivationSystem != null && combatLoop != null)
+            {
+                int enemyRealm = combatLoop.GetActorRealmLevel(evt.EntityId);
+                _cultivationSystem.GrantHigherRealmCombatExp(GetActiveEraPath(), enemyRealm, 0.4f);
+            }
+        }
+
+        private void OnLocomotionChanged(LocomotionStateChangedEvent evt)
+        {
+            if (_playerActor != null && evt.ActorId == _playerActor.Id && (evt.PlanarSpeed > 0.5f || evt.IsDodging))
+            {
+                _cultivationSystem?.InterruptMeditation();
+            }
+        }
+
+        private void OnCombatStateChanged(CombatStateChangedEvent evt)
+        {
+            if (_playerActor != null && evt.ActorId == _playerActor.Id && evt.NewState != CombatState.Idle)
+            {
+                _cultivationSystem?.InterruptMeditation();
+            }
+        }
+
+        private void OnCultivationBreakthrough(CultivationBreakthroughEvent evt)
+        {
+            if (_playerActor != null && combatLoop != null && combatLoop.CombatSystem != null)
+            {
+                int maxRealm = GameRuntimeContext.Instance != null
+                    ? GameRuntimeContext.Instance.StateStore.Snapshot.GetMaxRealmLevel()
+                    : evt.NewRealmLevel;
+                combatLoop.CombatSystem.UpgradeActorRealmStats(_playerActor.Id, maxRealm);
+            }
+        }
+
+        private void OnTribulationCompleted(TribulationCompletedEvent evt)
+        {
+            if (evt.Succeeded)
+            {
+                var pathSO = GetPathSO(evt.Path);
+                _cultivationSystem?.CompleteBreakthrough(pathSO, evt.Mode);
+                string realmName = CultivationPathCatalog.GetRealmName(evt.Path, evt.TargetRealmLevel);
+                Debug.Log($"[Progression] 渡劫成功！晉升【{realmName}】！");
+            }
+            else
+            {
+                Debug.LogWarning("[Progression] 渡劫失敗！");
+            }
+        }
+
+        private void OnSamsaraReset(OnSamsaraResetEvent evt)
+        {
+            _cultivationSystem?.ResetCultivationForReincarnation();
+            Debug.Log($"[Samsara] 輪迴轉世完成！第 {evt.NewReincarnationCount + 1} 世，繼承法寶 {evt.InheritedTreasureCount} 件，待解封功法 {evt.SealedTechniqueCount} 部。");
+        }
+
+        private void OnUiRestartRun(UiRestartRunRequestEvent evt)
+        {
+            _cultivationSystem?.ResetCultivationForReincarnation();
+            var (origins, constitutions) = ResolveOriginAndConstitutionPools();
+            if (_playerActor != null)
+            {
+                _characterSystem?.InitializeNewLife(_playerActor.Id, origins, constitutions);
+            }
+        }
+
+        private (List<OriginSO> origins, List<ConstitutionSO> constitutions) ResolveOriginAndConstitutionPools()
+        {
+            var origins = originPool != null && originPool.Count > 0 ? originPool : null;
+            if (origins == null)
+            {
+                var fallbackOrigin = ScriptableObject.CreateInstance<OriginSO>();
+                fallbackOrigin.InitializeIdentity("origin_shicun", "石村遺孤");
+                origins = new List<OriginSO> { fallbackOrigin };
+            }
+
+            var constitutions = constitutionPool != null && constitutionPool.Count > 0 ? constitutionPool : null;
+            if (constitutions == null)
+            {
+                var fallbackConst = ScriptableObject.CreateInstance<ConstitutionSO>();
+                fallbackConst.InitializeIdentity("const_huanggu", "荒古聖體");
+                constitutions = new List<ConstitutionSO> { fallbackConst };
+            }
+
+            return (origins, constitutions);
+        }
+    }
+}

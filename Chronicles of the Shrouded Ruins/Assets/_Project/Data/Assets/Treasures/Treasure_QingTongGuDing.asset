@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eecf76804e9aea14692b49d3bd604ffb, type: 3}
+  m_Name: Treasure_QingTongGuDing
+  m_EditorClassIdentifier: 
+  id: treasure_qingtong_ding
+  displayName: "\u842C\u7269\u6BCD\u6C23\u9F0E\uFF08\u6B98\u7247\uFF09"
+  description: "\u53EF\u96A8\u8F2A\u8FF4\u8F49\u4E16\u50B3\u627F\u7684\u81F3\u5BF6\u96DB\u5F62\u3002"
+  grade: 8
+  canBeInheritedInSamsara: 1
+  grantedTechniqueId: 
+  passiveModifiers: []

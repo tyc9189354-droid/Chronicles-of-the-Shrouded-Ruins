@@ -1,0 +1,18 @@
+{
+  "name": "ShroudedRuins.Data.Editor",
+  "rootNamespace": "ShroudedRuins.Data.Editor",
+  "references": [
+    "ShroudedRuins.Data"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

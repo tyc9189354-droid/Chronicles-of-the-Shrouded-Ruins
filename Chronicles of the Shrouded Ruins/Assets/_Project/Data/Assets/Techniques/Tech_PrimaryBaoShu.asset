@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 441010f69779c144ba3df1745011a42c, type: 3}
+  m_Name: Tech_PrimaryBaoShu
+  m_EditorClassIdentifier: 
+  id: tech_primary_baoshu
+  displayName: "\u592A\u53E4\u5BF6\u8853\u30FB\u7834\u7A7A"
+  description: "\u53EF\u84C4\u529B\u7684\u76F4\u63A5\u6253\u64CA\u5BF6\u8853\uFF1B\u904E\u8F09\u5C07\u5931\u53BB\u7CBE\u6E96\u7784\u6E96\u4E26\u4F34\u96A8\u4E2D\u5FC3\u8DDD\u96E2\u50B7\u5BB3\u8870\u6E1B\u3002"
+  baseParams:
+    BaseDamage: 28
+    BaseWindup: 0.18
+    BaseActiveWindow: 0.18
+    BaseRecovery: 0.28
+    BaseQiCost: 10
+    BaseCooldown: 0.45
+    BaseHitboxSize: {x: 2.2, y: 1.8, z: 2.5}
+    DamageNature: 0
+    IsFormationField: 0
+  masteryScaling:
+    WindupReductionPerLevel: 0.004
+    RecoveryReductionPerLevel: 0.005
+    QiCostReductionPerLevel: 0.2
+    CooldownReductionPerLevel: 0.01
+    RealmReductionPerTier: 0.01
+    MinWindup: 0.06
+    MinRecovery: 0.1
+    MinQiCost: 2
+    MinCooldown: 0.2
+  chargeConfig:
+    SupportsCharge: 1
+    MaxChargeDuration: 2.5
+    OverchargeThreshold: 1.5
+    ActiveWindowBonusPerSec: 0.08
+    HitboxScaleBonusPerSec: 0.45
+    QiCostBonusPerSec: 8
+    DamageMultiplierPerSec: 0.6
+    OverchargeOffsetBaseRadius: 1
+    OverchargeOffsetRadiusPerSec: 1.5
+    CenterDistanceMinMultiplier: 0.25
+    CenterDistanceFalloffCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 1
+        inSlope: -0.75
+        outSlope: -0.75
+        tangentMode: 34
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0.25
+        inSlope: -0.75
+        outSlope: -0.75
+        tangentMode: 34
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  reincarnationAid:
+    RequiresAidAfterReincarnation: 0
+    UnlockCondition:
+      Type: 0
+      TargetId: 
+      RequiredCount: 1
+      MinRealmLevel: 0

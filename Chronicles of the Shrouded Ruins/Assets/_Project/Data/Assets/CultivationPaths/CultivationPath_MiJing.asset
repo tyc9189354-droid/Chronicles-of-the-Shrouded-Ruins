@@ -1,0 +1,175 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a9dfb82111417b48948f57488aaa383, type: 3}
+  m_Name: CultivationPath_MiJing
+  m_EditorClassIdentifier: ShroudedRuins.Data::ShroudedRuins.Data.CultivationPathSO
+  id: path_mijing
+  displayName: "\u79D8\u5883\u6CD5\uFF08\u5317\u6597\uFF09"
+  description: 
+  pathType: 1
+  tiers:
+  - RealmName: "\u8F2A\u6D77\u30FB\u82E6\u6D77"
+    RealmLevel: 1
+    RequiredCultivationExp: 300
+    LifespanBonusYears: 25
+    TribulationWaveCount: 2
+    TribulationDamageMultiplier: 1
+  - RealmName: "\u8F2A\u6D77\u30FB\u547D\u6CC9"
+    RealmLevel: 2
+    RequiredCultivationExp: 426
+    LifespanBonusYears: 36.25
+    TribulationWaveCount: 2
+    TribulationDamageMultiplier: 1.1800001
+  - RealmName: "\u8F2A\u6D77\u30FB\u795E\u6A4B"
+    RealmLevel: 3
+    RequiredCultivationExp: 604.92
+    LifespanBonusYears: 52.562504
+    TribulationWaveCount: 2
+    TribulationDamageMultiplier: 1.36
+  - RealmName: "\u8F2A\u6D77\u30FB\u5F7C\u5CB8"
+    RealmLevel: 4
+    RequiredCultivationExp: 858.9863
+    LifespanBonusYears: 76.21563
+    TribulationWaveCount: 2
+    TribulationDamageMultiplier: 1.54
+  - RealmName: "\u9053\u5BAE\u30FB\u4E00\u91CD\u5929"
+    RealmLevel: 5
+    RequiredCultivationExp: 1219.7605
+    LifespanBonusYears: 110.51267
+    TribulationWaveCount: 3
+    TribulationDamageMultiplier: 1.72
+  - RealmName: "\u9053\u5BAE\u30FB\u4E09\u91CD\u5929"
+    RealmLevel: 6
+    RequiredCultivationExp: 1732.0598
+    LifespanBonusYears: 160.24338
+    TribulationWaveCount: 3
+    TribulationDamageMultiplier: 1.9000001
+  - RealmName: "\u9053\u5BAE\u30FB\u4E94\u91CD\u5713\u6EFF"
+    RealmLevel: 7
+    RequiredCultivationExp: 2459.525
+    LifespanBonusYears: 232.3529
+    TribulationWaveCount: 3
+    TribulationDamageMultiplier: 2.08
+  - RealmName: "\u56DB\u6975\u30FB\u521D\u5883"
+    RealmLevel: 8
+    RequiredCultivationExp: 3492.5254
+    LifespanBonusYears: 336.9117
+    TribulationWaveCount: 3
+    TribulationDamageMultiplier: 2.26
+  - RealmName: "\u56DB\u6975\u30FB\u5713\u6EFF"
+    RealmLevel: 9
+    RequiredCultivationExp: 4959.3857
+    LifespanBonusYears: 488.522
+    TribulationWaveCount: 4
+    TribulationDamageMultiplier: 2.44
+  - RealmName: "\u5316\u9F8D\u30FB\u4E00\u8B8A"
+    RealmLevel: 10
+    RequiredCultivationExp: 7042.328
+    LifespanBonusYears: 708.35693
+    TribulationWaveCount: 4
+    TribulationDamageMultiplier: 2.6200001
+  - RealmName: "\u5316\u9F8D\u30FB\u4E94\u8B8A"
+    RealmLevel: 11
+    RequiredCultivationExp: 10000.1045
+    LifespanBonusYears: 1027.1177
+    TribulationWaveCount: 4
+    TribulationDamageMultiplier: 2.8000002
+  - RealmName: "\u5316\u9F8D\u30FB\u4E5D\u8B8A\u5713\u6EFF"
+    RealmLevel: 12
+    RequiredCultivationExp: 14200.148
+    LifespanBonusYears: 1489.3206
+    TribulationWaveCount: 4
+    TribulationDamageMultiplier: 2.98
+  - RealmName: "\u4ED9\u53F0\u4E00\u30FB\u534A\u6B65\u5927\u80FD"
+    RealmLevel: 13
+    RequiredCultivationExp: 20164.21
+    LifespanBonusYears: 2159.515
+    TribulationWaveCount: 5
+    TribulationDamageMultiplier: 3.16
+  - RealmName: "\u4ED9\u53F0\u4E8C\u30FB\u5927\u80FD"
+    RealmLevel: 14
+    RequiredCultivationExp: 28633.18
+    LifespanBonusYears: 3131.2966
+    TribulationWaveCount: 5
+    TribulationDamageMultiplier: 3.3400002
+  - RealmName: "\u4ED9\u53F0\u4E09\u30FB\u65AC\u9053\u738B\u8005"
+    RealmLevel: 15
+    RequiredCultivationExp: 40659.113
+    LifespanBonusYears: 4540.3804
+    TribulationWaveCount: 5
+    TribulationDamageMultiplier: 3.52
+  - RealmName: "\u4ED9\u53F0\u56DB\u30FB\u534A\u8056"
+    RealmLevel: 16
+    RequiredCultivationExp: 57735.938
+    LifespanBonusYears: 6583.552
+    TribulationWaveCount: 5
+    TribulationDamageMultiplier: 3.7
+  - RealmName: "\u4ED9\u53F0\u4E94\u30FB\u8056\u4EBA"
+    RealmLevel: 17
+    RequiredCultivationExp: 81985.02
+    LifespanBonusYears: 9546.15
+    TribulationWaveCount: 6
+    TribulationDamageMultiplier: 3.88
+  - RealmName: "\u4ED9\u53F0\u516D\u30FB\u8056\u4EBA\u738B"
+    RealmLevel: 18
+    RequiredCultivationExp: 116418.74
+    LifespanBonusYears: 13841.919
+    TribulationWaveCount: 6
+    TribulationDamageMultiplier: 4.06
+  - RealmName: "\u4ED9\u53F0\u4E03\u30FB\u5927\u8056"
+    RealmLevel: 19
+    RequiredCultivationExp: 165314.6
+    LifespanBonusYears: 20070.783
+    TribulationWaveCount: 6
+    TribulationDamageMultiplier: 4.2400002
+  - RealmName: "\u4ED9\u53F0\u516B\u30FB\u6E96\u5E1D"
+    RealmLevel: 20
+    RequiredCultivationExp: 234746.72
+    LifespanBonusYears: 29102.637
+    TribulationWaveCount: 6
+    TribulationDamageMultiplier: 4.42
+  - RealmName: "\u4ED9\u53F0\u4E5D\u30FB\u5927\u5E1D"
+    RealmLevel: 21
+    RequiredCultivationExp: 333340.34
+    LifespanBonusYears: 42198.82
+    TribulationWaveCount: 7
+    TribulationDamageMultiplier: 4.6000004
+  - RealmName: "\u7D05\u5875\u4ED9"
+    RealmLevel: 22
+    RequiredCultivationExp: 473343.28
+    LifespanBonusYears: 61188.293
+    TribulationWaveCount: 7
+    TribulationDamageMultiplier: 4.78
+  - RealmName: "\u771F\u4ED9"
+    RealmLevel: 23
+    RequiredCultivationExp: 672147.44
+    LifespanBonusYears: 88723.03
+    TribulationWaveCount: 7
+    TribulationDamageMultiplier: 4.96
+  - RealmName: "\u4ED9\u738B"
+    RealmLevel: 24
+    RequiredCultivationExp: 954449.3
+    LifespanBonusYears: 128648.4
+    TribulationWaveCount: 7
+    TribulationDamageMultiplier: 5.1400003
+  - RealmName: "\u6E96\u4ED9\u5E1D"
+    RealmLevel: 25
+    RequiredCultivationExp: 1355318
+    LifespanBonusYears: 186540.19
+    TribulationWaveCount: 8
+    TribulationDamageMultiplier: 5.32
+  - RealmName: "\u4ED9\u5E1D"
+    RealmLevel: 26
+    RequiredCultivationExp: 1924551.5
+    LifespanBonusYears: 270483.28
+    TribulationWaveCount: 8
+    TribulationDamageMultiplier: 5.5

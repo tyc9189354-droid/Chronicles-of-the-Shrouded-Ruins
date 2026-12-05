@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eecf76804e9aea14692b49d3bd604ffb, type: 3}
+  m_Name: Treasure_ShiHaoJianTai
+  m_EditorClassIdentifier: 
+  id: treasure_jiantai
+  displayName: "\u5927\u7F85\u528D\u80CE"
+  description: "\u860A\u542B\u7121\u4E0A\u528D\u610F\u7684\u6B98\u7834\u528D\u80CE\u3002"
+  grade: 9
+  canBeInheritedInSamsara: 1
+  grantedTechniqueId: tech_primary_baoshu
+  passiveModifiers: []

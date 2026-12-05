@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4417c7ad5abca7240a757ef2c60638a9, type: 3}
+  m_Name: KarmaEvent_ShiHao
+  m_EditorClassIdentifier: 
+  id: karma_npc_shihao
+  displayName: "\u5C11\u5E74\u77F3\u660A"
+  description: 
+  npcId: npc_shihao
+  triggerCondition:
+    Type: 0
+    TargetId: 
+    RequiredCount: 1
+    MinRealmLevel: 0
+  choices:
+  - ChoiceText: "\u8D08\u4E88\u7378\u5976\uFF0F\u6E90\u77F3\u7D50\u5584\u7DE3"
+    AffinityDelta: 25
+    GrantedKarmaFlag: ally_npc_shihao
+    RewardItemId: item_shounai
+  - ChoiceText: "\u5207\u78CB\u8AD6\u9053"
+    AffinityDelta: 10
+    GrantedKarmaFlag: spar_npc_shihao
+    RewardItemId: 
+  - ChoiceText: "\u51B7\u773C\u65C1\u89C0\uFF0F\u596A\u5BF6"
+    AffinityDelta: -30
+    GrantedKarmaFlag: enemy_npc_shihao
+    RewardItemId: 

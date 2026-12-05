@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9f5cf7d1c280b74280a1c4775ef7221, type: 3}
+  m_Name: Origin_KunLunExplorer
+  m_EditorClassIdentifier: 
+  id: origin_kunlun_walker
+  displayName: "\u5D11\u5D19\u884C\u8005"
+  description: "\u5929\u5730\u7570\u8B8A\u5F8C\u8E0F\u5165\u5D11\u5D19\u5834\u57DF\u7684\u6563\u4FEE\uFF0C\u9748\u89BA\u654F\u92B3\u3002"
+  startingEra: 2
+  baseLifespanYears: 105
+  baseModifiers:
+  - Stat: 4
+    Op: 1
+    Value: 0.08
+  startingItems: []

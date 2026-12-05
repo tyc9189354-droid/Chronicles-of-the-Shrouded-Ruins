@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ed55f055d630294d8eb83a02520b3f7, type: 3}
+  m_Name: Enemy_JinQuZhiZun
+  m_EditorClassIdentifier: 
+  id: enemy_jinqu_zhizun
+  displayName: "\u7981\u5340\u6C89\u7720\u81F3\u5C0A"
+  description: 
+  maxHealth: 1200
+  defense: 25
+  moveSpeed: 5.5
+  aggroRadius: 22
+  isSupremeBoss: 1
+  techniqueIds:
+  - tech_enemy_claw
+  lootTable: []

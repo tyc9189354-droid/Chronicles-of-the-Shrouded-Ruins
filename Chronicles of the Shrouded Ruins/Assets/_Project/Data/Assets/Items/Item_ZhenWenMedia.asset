@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9d5684a64f3223e4fa3797d517744685, type: 3}
+  m_Name: Item_ZhenWenMedia
+  m_EditorClassIdentifier: 
+  id: item_zhenwen_jade
+  displayName: "\u523B\u9663\u7389\u7C21"
+  description: "\u4F48\u7F6E\u9AD8\u968E\u5834\u57DF\u9663\u7D0B\u6240\u9700\u7684\u5A92\u4ECB\u3002"
+  category: 3
+  maxStack: 50
+  potency: 1

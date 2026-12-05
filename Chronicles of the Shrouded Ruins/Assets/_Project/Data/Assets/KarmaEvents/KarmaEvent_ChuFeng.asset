@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4417c7ad5abca7240a757ef2c60638a9, type: 3}
+  m_Name: KarmaEvent_ChuFeng
+  m_EditorClassIdentifier: 
+  id: karma_npc_chufeng
+  displayName: "\u5D11\u5D19\u884C\u8005\u695A\u98A8"
+  description: 
+  npcId: npc_chufeng
+  triggerCondition:
+    Type: 0
+    TargetId: 
+    RequiredCount: 1
+    MinRealmLevel: 0
+  choices:
+  - ChoiceText: "\u4EA4\u63DB\u7570\u57DF\u82B1\u7C89\u60C5\u5831"
+    AffinityDelta: 25
+    GrantedKarmaFlag: ally_npc_chufeng
+    RewardItemId: item_huafen
+  - ChoiceText: "\u5834\u57DF\u9663\u7D0B\u5207\u78CB"
+    AffinityDelta: 10
+    GrantedKarmaFlag: spar_npc_chufeng
+    RewardItemId: 
+  - ChoiceText: "\u80CC\u523A\u596A\u5BF6"
+    AffinityDelta: -30
+    GrantedKarmaFlag: enemy_npc_chufeng
+    RewardItemId: 

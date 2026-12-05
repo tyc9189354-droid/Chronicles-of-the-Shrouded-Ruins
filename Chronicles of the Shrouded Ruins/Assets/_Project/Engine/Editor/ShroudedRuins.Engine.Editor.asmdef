@@ -1,0 +1,21 @@
+{
+  "name": "ShroudedRuins.Engine.Editor",
+  "rootNamespace": "ShroudedRuins.Engine.Editor",
+  "references": [
+    "ShroudedRuins.Engine",
+    "ShroudedRuins.Core",
+    "ShroudedRuins.Data",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

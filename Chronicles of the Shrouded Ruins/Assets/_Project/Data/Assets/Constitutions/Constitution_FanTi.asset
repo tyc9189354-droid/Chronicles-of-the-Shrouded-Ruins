@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 19ac5cd56b9e5d54f9aeca9b08fcde84, type: 3}
+  m_Name: Constitution_FanTi
+  m_EditorClassIdentifier: 
+  id: const_fanti
+  displayName: "\u5F8C\u5929\u51E1\u9AD4"
+  description: "\u770B\u4F3C\u5E73\u51E1\u7121\u5947\u7684\u9053\u9AD4\uFF0C\u7121\u5148\u5929\u67B7\u9396\uFF0C\u4FEE\u884C\u5E73\u7A69\u3002"
+  rarityTier: 1
+  cultivationSpeedMultiplier: 1
+  tribulationResistance: 0.05
+  passiveModifiers: []

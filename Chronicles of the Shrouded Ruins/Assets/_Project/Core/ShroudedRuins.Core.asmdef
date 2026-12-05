@@ -1,0 +1,16 @@
+{
+  "name": "ShroudedRuins.Core",
+  "rootNamespace": "ShroudedRuins.Core",
+  "references": [
+    "ShroudedRuins.Data"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

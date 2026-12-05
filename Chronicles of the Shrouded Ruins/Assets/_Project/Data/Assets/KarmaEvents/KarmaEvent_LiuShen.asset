@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4417c7ad5abca7240a757ef2c60638a9, type: 3}
+  m_Name: KarmaEvent_LiuShen
+  m_EditorClassIdentifier: 
+  id: karma_npc_liushen
+  displayName: "\u796D\u9748\u30FB\u67F3\u795E"
+  description: 
+  npcId: npc_liushen
+  triggerCondition:
+    Type: 0
+    TargetId: 
+    RequiredCount: 1
+    MinRealmLevel: 0
+  choices:
+  - ChoiceText: "\u8654\u8AA0\u656C\u5949\u67F3\u795E"
+    AffinityDelta: 30
+    GrantedKarmaFlag: ally_npc_liushen
+    RewardItemId: 
+  - ChoiceText: "\u8ACB\u6559\u6642\u9593\u9577\u6CB3\u96B1\u79D8"
+    AffinityDelta: 15
+    GrantedKarmaFlag: spar_npc_liushen
+    RewardItemId: 
+  - ChoiceText: "\u7ABA\u63A2\u7126\u9ED1\u67F3\u6728\u672C\u6E90"
+    AffinityDelta: -25
+    GrantedKarmaFlag: enemy_npc_liushen
+    RewardItemId: 
