@@ -152,6 +152,7 @@
 | `Engine/KarmaNpcInteractable.cs` | `KarmaNpcInteractable` | `Core/P4Contracts.cs`, `Data/KarmaEventSO.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `Engine/WorldSceneStreamer.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/WorldSceneStreamer.cs` | `WorldSceneStreamer` | `Core/*`, `Data/GameEnums.cs`, `Data/KarmaEventSO.cs`, `Data/WorldNodeSO.cs`, `Engine/CombatLoopController.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `Engine/ProgressionLoopController.cs`, `Systems/KarmaSystem.cs`, `Systems/RiverOfTimeSystem.cs`, `Systems/WorldMapSystem.cs` | `Engine/KarmaNpcInteractable.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/Editor/GrayboxSceneBuilder.cs` | `GrayboxSceneBuilder` | `Engine/*` (P1-P3 測試場景建構) | Unity Editor Menu |
+| `Engine/Editor/BuildAndPublishTool.cs` | `BuildAndPublishTool` | `EditorBuildSettings`, `Launcher/Publish-Release.ps1` | Unity Editor Menu / CLI `-executeMethod` |
 
 ### 5. L5 View（`ShroudedRuins.View` & `ShroudedRuins.View.Editor`）
 
@@ -189,6 +190,7 @@
 | `Launcher/manifest.json` | 遠端／本地版本與檔案 SHA-256 清單規格 | 無 | `Launcher/LauncherForm.cs`, `Launcher/ManifestComparer.cs` |
 | `Launcher/Generate-Manifest.ps1` | 掃描 `Build/` 並計算 SHA-256 生成 `manifest.json` | `Build/` 打包產物 | `Launcher/manifest.json`, `Launcher/Publish-Release.ps1` |
 | `Launcher/Publish-Release.ps1` | 呼叫 `Generate-Manifest.ps1` 並透過 `gh` 分批上傳 `Build/` 至 GitHub Release | `Launcher/Generate-Manifest.ps1`, `Build/` | GitHub Releases |
+| `.github/workflows/build-and-release.yml` | GitHub Actions（`self-hosted`）自動打包 Unity、生成 `manifest.json` 並發布 Release | `Launcher/Generate-Manifest.ps1`, `BuildAndPublishTool.BuildWindowsCli` | GitHub Releases, `Launcher/manifest.json` |
 | `Launcher/launcher.config.json` | 遠端 `manifest.json` URL 與遊戲目錄設定 | 無 | `Launcher/Program.cs` |
 | `Launcher/UpdateManifest.cs` | `UpdateManifest`, `ManifestFileEntry`, `LauncherConfig` | 無 | `Launcher/ManifestComparer.cs`, `Launcher/UpdateDownloader.cs`, `Launcher/LauncherForm.cs`, `Launcher/Program.cs` |
 | `Launcher/ManifestComparer.cs` | `UpdatePlan`, `ManifestComparer`（SHA-256 比對與閾值判定） | `Launcher/UpdateManifest.cs` | `Launcher/UpdateDownloader.cs`, `Launcher/LauncherForm.cs`, `Launcher/Program.cs` |

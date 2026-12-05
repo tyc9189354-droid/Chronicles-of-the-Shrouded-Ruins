@@ -1,9 +1,12 @@
 <#
 .SYNOPSIS
-    Generates Launcher/manifest.json from Build/ and uploads all release assets to GitHub Releases via GitHub CLI (gh).
+    Optionally builds Unity Windows player, auto-bumps version, generates Launcher/manifest.json, and uploads assets to GitHub Releases.
 #>
 param(
-    [string]$Version = "0.1.0",
+    [string]$Version = "",
+    [switch]$AutoBump,
+    [switch]$BuildUnity,
+    [string]$UnityExePath = "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe",
     [string]$BuildDir = (Join-Path $PSScriptRoot "..\Build"),
     [string]$ReleaseNotes = "",
     [switch]$PushManifest
@@ -24,13 +27,42 @@ if (-not $authOk) {
     throw "GitHub CLI is not authenticated. Please run 'gh auth login' first."
 }
 
+$manifestPath = Join-Path $PSScriptRoot "manifest.json"
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    if ($AutoBump -and (Test-Path $manifestPath)) {
+        $currentManifest = Get-Content -Path $manifestPath -Raw | ConvertFrom-Json
+        $parts = $currentManifest.version.Split('.')
+        if ($parts.Length -eq 3 -and [int]::TryParse($parts[2], [ref]$null)) {
+            $Version = "$($parts[0]).$($parts[1]).$([int]$parts[2] + 1)"
+        } else {
+            throw "Cannot auto-bump version '$($currentManifest.version)'. Specify -Version explicitly."
+        }
+    } else {
+        $Version = "0.1.0"
+    }
+}
+
+if ($BuildUnity) {
+    if (Get-Process -Name "Unity" -ErrorAction SilentlyContinue) {
+        throw "Unity Editor is currently open. Close Unity Editor first, or use the Unity menu 'ShroudedRuins -> Build & Publish Release (AutoBump)'."
+    }
+    if (-not (Test-Path $UnityExePath)) {
+        throw "Unity executable not found at '$UnityExePath'."
+    }
+    $unityProjectPath = (Resolve-Path (Join-Path $PSScriptRoot "..\Chronicles of the Shrouded Ruins")).Path
+    Write-Host "[0/4] Building Unity Windows64 player via batchmode..."
+    & $UnityExePath -batchmode -quit -projectPath $unityProjectPath -executeMethod ShroudedRuins.Engine.Editor.BuildAndPublishTool.BuildWindowsCli
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unity batchmode build failed with exit code $LASTEXITCODE."
+    }
+}
+
 $tag = if ($Version.StartsWith("v")) { $Version } else { "v$Version" }
 $plainVersion = $Version.TrimStart('v')
 if ([string]::IsNullOrWhiteSpace($ReleaseNotes)) {
     $ReleaseNotes = "Automated release $tag"
 }
 
-$manifestPath = Join-Path $PSScriptRoot "manifest.json"
 $generateScript = Join-Path $PSScriptRoot "Generate-Manifest.ps1"
 
 Write-Host "[1/4] Generating manifest.json for version $plainVersion..."

@@ -1,0 +1,160 @@
+name: Build & Publish Windows Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Chronicles of the Shrouded Ruins/Assets/**'
+      - 'Chronicles of the Shrouded Ruins/Packages/**'
+      - 'Chronicles of the Shrouded Ruins/ProjectSettings/**'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (leave empty to auto-bump patch from Launcher/manifest.json)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-and-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build Unity Windows64 Player
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $unityExe = "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe"
+          if (-not (Test-Path $unityExe)) {
+            throw "Unity executable not found at '$unityExe'."
+          }
+
+          $projectPath = Join-Path $env:GITHUB_WORKSPACE "Chronicles of the Shrouded Ruins"
+          $logFile = Join-Path $env:RUNNER_TEMP "unity-build.log"
+          if (Test-Path $logFile) { Remove-Item $logFile -Force }
+
+          $proc = Start-Process -FilePath $unityExe -ArgumentList @(
+            "-batchmode",
+            "-quit",
+            "-projectPath", "`"$projectPath`"",
+            "-executeMethod", "ShroudedRuins.Engine.Editor.BuildAndPublishTool.BuildWindowsCli",
+            "-logFile", "`"$logFile`""
+          ) -Wait -PassThru
+
+          if ($proc.ExitCode -ne 0) {
+            if (Test-Path $logFile) {
+              Write-Host "=== Unity Build Log (last 80 lines) ==="
+              Get-Content -Path $logFile -Tail 80
+            }
+            throw "Unity build failed with exit code $($proc.ExitCode)."
+          }
+          Write-Host "Unity build succeeded."
+
+      - name: Resolve Version & Generate Launcher/manifest.json
+        id: manifest
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $manifestPath = Join-Path $env:GITHUB_WORKSPACE "Launcher\manifest.json"
+          $version = "${{ github.event.inputs.version }}"
+
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            $current = Get-Content -Path $manifestPath -Raw | ConvertFrom-Json
+            $parts = $current.version.Split('.')
+            $version = "$($parts[0]).$($parts[1]).$([int]$parts[2] + 1)"
+          }
+          $plainVersion = $version.TrimStart('v')
+          $tag = "v$plainVersion"
+
+          $buildDir = Join-Path $env:GITHUB_WORKSPACE "Build"
+          $genScript = Join-Path $env:GITHUB_WORKSPACE "Launcher\Generate-Manifest.ps1"
+          & $genScript -BuildDir $buildDir -OutputManifest $manifestPath -Version $plainVersion
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version=$plainVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Create GitHub Release & Upload Assets
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = "${{ steps.manifest.outputs.tag }}"
+          $repo = "${{ github.repository }}"
+          $headers = @{
+            Authorization = "Bearer $env:GH_TOKEN"
+            Accept        = "application/vnd.github+json"
+            "User-Agent"  = "ShroudedRuins-CI"
+          }
+
+          $release = $null
+          try {
+            $release = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers
+          } catch {
+            $release = $null
+          }
+
+          if (-not $release) {
+            $body = @{
+              tag_name = $tag
+              name     = $tag
+              body     = "Automated self-hosted CI build $tag"
+            } | ConvertTo-Json
+            $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -Body $body -ContentType "application/json"
+          }
+
+          $existingAssets = @{}
+          foreach ($a in $release.assets) {
+            $existingAssets[$a.name] = $a.id
+          }
+
+          $buildDir = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "Build")).Path
+          $files = Get-ChildItem -Path $buildDir -Recurse -File | Where-Object {
+            $_.FullName -notmatch "BackUpThisFolder_ButDontShipItWithYourGame" -and
+            $_.FullName -notmatch "BurstDebugInformation_DoNotShip" -and
+            $_.Extension -ne ".pdb" -and
+            $_.Name -ne "manifest.json"
+          } | Sort-Object FullName
+
+          $uploadBase = "https://uploads.github.com/repos/$repo/releases/$($release.id)/assets"
+          $count = 0
+          foreach ($file in $files) {
+            $count++
+            $relativePath = $file.FullName.Substring($buildDir.Length).TrimStart('\', '/').Replace('\', '/')
+            $assetName = $relativePath.Replace('/', '__').Replace(' ', '.')
+
+            if ($existingAssets.ContainsKey($assetName)) {
+              $assetId = $existingAssets[$assetName]
+              Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$repo/releases/assets/$assetId" -Headers $headers | Out-Null
+            }
+
+            $uploadUri = "${uploadBase}?name=$([Uri]::EscapeDataString($assetName))"
+            Invoke-RestMethod -Method Post -Uri $uploadUri -Headers $headers -InFile $file.FullName -ContentType "application/octet-stream" | Out-Null
+            if ($count % 25 -eq 0 -or $count -eq $files.Count) {
+              Write-Host "Uploaded $count / $($files.Count) assets..."
+            }
+          }
+
+      - name: Commit and Push Updated Launcher/manifest.json
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Launcher/manifest.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore(launcher): update manifest for ${{ steps.manifest.outputs.tag }} [skip ci]"
+            git push
+          }

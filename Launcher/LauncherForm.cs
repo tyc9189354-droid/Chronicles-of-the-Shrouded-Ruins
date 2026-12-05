@@ -64,7 +64,15 @@ namespace ShroudedRuins.Launcher
             try
             {
                 _statusLabel.Text = "正在對齊 GitHub 版本清單 (manifest.json)...";
-                string manifestJson = await _http.GetStringAsync(_remoteManifestUrl);
+                string cacheBuster = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+                string requestUrl = _remoteManifestUrl.Contains('?')
+                    ? $"{_remoteManifestUrl}&t={cacheBuster}"
+                    : $"{_remoteManifestUrl}?t={cacheBuster}";
+                using var manifestRequest = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+                manifestRequest.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
+                using var manifestResponse = await _http.SendAsync(manifestRequest);
+                manifestResponse.EnsureSuccessStatusCode();
+                string manifestJson = await manifestResponse.Content.ReadAsStringAsync();
                 var remoteManifest = JsonSerializer.Deserialize<UpdateManifest>(manifestJson)
                     ?? throw new InvalidDataException("無法解析遠端 manifest.json。");
 
