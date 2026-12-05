@@ -156,7 +156,7 @@ namespace ShroudedRuins.View
 
         private void OnTribulationLightning(TribulationLightningTelegraphEvent evt)
         {
-            SpawnPrefabOrFallback(tribulationLightningVfxPrefab, evt.StrikeCenter, new Color(0.45f, 0.82f, 1.0f), 1.2f, 0.65f, isLightning: true);
+            SpawnPrefabOrFallback(tribulationLightningVfxPrefab, evt.StrikePosition, new Color(0.45f, 0.82f, 1.0f), 1.2f, 0.65f, isLightning: true);
         }
 
         private void SpawnPrefabOrFallback(GameObject prefab, Vector3 position, Color fallbackColor, float prefabDuration, float fallbackDuration, bool isSlash = false, bool isFormation = false, bool isLightning = false)
