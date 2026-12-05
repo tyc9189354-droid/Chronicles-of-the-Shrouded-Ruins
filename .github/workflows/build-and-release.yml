@@ -31,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Build Unity Windows64 Player
+      - name: Build Unity Windows64 Player (Local Licensed Unity)
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
@@ -39,29 +39,16 @@ jobs:
           if (-not (Test-Path $unityExe)) {
             throw "Unity executable not found at '$unityExe'."
           }
-
           $projectPath = Join-Path $env:GITHUB_WORKSPACE "Chronicles of the Shrouded Ruins"
-          $logFile = Join-Path $env:RUNNER_TEMP "unity-build.log"
-          if (Test-Path $logFile) { Remove-Item $logFile -Force }
+          $logFile = Join-Path $env:RUNNER_TEMP "unity_build.log"
 
-          $proc = Start-Process -FilePath $unityExe -ArgumentList @(
-            "-batchmode",
-            "-quit",
-            "-projectPath", "`"$projectPath`"",
-            "-executeMethod", "ShroudedRuins.Engine.Editor.BuildAndPublishTool.BuildWindowsCli",
-            "-logFile", "`"$logFile`""
-          ) -Wait -PassThru
-
-          if ($proc.ExitCode -ne 0) {
-            if (Test-Path $logFile) {
-              Write-Host "=== Unity Build Log (last 80 lines) ==="
-              Get-Content -Path $logFile -Tail 80
-            }
-            throw "Unity build failed with exit code $($proc.ExitCode)."
+          & $unityExe -batchmode -quit -nographics -projectPath $projectPath -executeMethod ShroudedRuins.Engine.Editor.BuildAndPublishTool.BuildWindowsCli -logFile $logFile
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $logFile) { Get-Content $logFile -Tail 80 }
+            throw "Unity build failed with exit code $LASTEXITCODE."
           }
-          Write-Host "Unity build succeeded."
 
-      - name: Resolve Version & Generate Launcher/manifest.json
+      - name: Resolve Version, Generate Manifest & Stage Assets
         id: manifest
         shell: powershell
         run: |
@@ -81,70 +68,35 @@ jobs:
           $genScript = Join-Path $env:GITHUB_WORKSPACE "Launcher\Generate-Manifest.ps1"
           & $genScript -BuildDir $buildDir -OutputManifest $manifestPath -Version $plainVersion
 
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          "version=$plainVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $stagingDir = Join-Path $env:RUNNER_TEMP "release_staging"
+          if (Test-Path $stagingDir) { Remove-Item $stagingDir -Recurse -Force }
+          New-Item -ItemType Directory -Path $stagingDir | Out-Null
 
-      - name: Create GitHub Release & Upload Assets
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $tag = "${{ steps.manifest.outputs.tag }}"
-          $repo = "${{ github.repository }}"
-          $headers = @{
-            Authorization = "Bearer $env:GH_TOKEN"
-            Accept        = "application/vnd.github+json"
-            "User-Agent"  = "ShroudedRuins-CI"
-          }
-
-          $release = $null
-          try {
-            $release = Invoke-RestMethod -Method Get -Uri "https://api.github.com/repos/$repo/releases/tags/$tag" -Headers $headers
-          } catch {
-            $release = $null
-          }
-
-          if (-not $release) {
-            $body = @{
-              tag_name = $tag
-              name     = $tag
-              body     = "Automated self-hosted CI build $tag"
-            } | ConvertTo-Json
-            $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/$repo/releases" -Headers $headers -Body $body -ContentType "application/json"
-          }
-
-          $existingAssets = @{}
-          foreach ($a in $release.assets) {
-            $existingAssets[$a.name] = $a.id
-          }
-
-          $buildDir = (Resolve-Path (Join-Path $env:GITHUB_WORKSPACE "Build")).Path
-          $files = Get-ChildItem -Path $buildDir -Recurse -File | Where-Object {
+          $resolvedBuildDir = (Resolve-Path $buildDir).Path
+          $files = Get-ChildItem -Path $resolvedBuildDir -Recurse -File | Where-Object {
             $_.FullName -notmatch "BackUpThisFolder_ButDontShipItWithYourGame" -and
             $_.FullName -notmatch "BurstDebugInformation_DoNotShip" -and
             $_.Extension -ne ".pdb" -and
             $_.Name -ne "manifest.json"
           } | Sort-Object FullName
 
-          $uploadBase = "https://uploads.github.com/repos/$repo/releases/$($release.id)/assets"
-          $count = 0
           foreach ($file in $files) {
-            $count++
-            $relativePath = $file.FullName.Substring($buildDir.Length).TrimStart('\', '/').Replace('\', '/')
+            $relativePath = $file.FullName.Substring($resolvedBuildDir.Length).TrimStart('\', '/').Replace('\', '/')
             $assetName = $relativePath.Replace('/', '__').Replace(' ', '.')
-
-            if ($existingAssets.ContainsKey($assetName)) {
-              $assetId = $existingAssets[$assetName]
-              Invoke-RestMethod -Method Delete -Uri "https://api.github.com/repos/$repo/releases/assets/$assetId" -Headers $headers | Out-Null
-            }
-
-            $uploadUri = "${uploadBase}?name=$([Uri]::EscapeDataString($assetName))"
-            Invoke-RestMethod -Method Post -Uri $uploadUri -Headers $headers -InFile $file.FullName -ContentType "application/octet-stream" | Out-Null
-            if ($count % 25 -eq 0 -or $count -eq $files.Count) {
-              Write-Host "Uploaded $count / $($files.Count) assets..."
-            }
+            Copy-Item -Path $file.FullName -Destination (Join-Path $stagingDir $assetName) -Force
           }
+
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$plainVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "staging_glob=$($stagingDir.Replace('\', '/'))/*" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.manifest.outputs.tag }}
+          name: ${{ steps.manifest.outputs.tag }}
+          body: "Automated self-hosted CI release ${{ steps.manifest.outputs.tag }}"
+          files: ${{ steps.manifest.outputs.staging_glob }}
 
       - name: Commit and Push Updated Launcher/manifest.json
         shell: powershell
