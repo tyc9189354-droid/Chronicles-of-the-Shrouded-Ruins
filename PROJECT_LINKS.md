@@ -186,6 +186,8 @@
 - `Assets/_Project/Data/Assets/**/*.asset` ← 由 `Data/Editor/DefaultGameDataAssetGenerator.cs` 生成，並由 `P4WorldSceneBuilder.cs` 掛載至 `ProgressionLoopController`、`CombatLoopController`、`WorldSceneStreamer`、`KarmaNpcInteractable`
 - `Assets/SourceFiles/InputSystem/InputSystem_Actions.inputactions` ← 由 `Engine/InputIntentAdapter.cs` 與場景建構器掛載
 - `Assets/_Project/GeneratedWorld/*.asset` / `*.terrainlayer` / `WorldSkybox.mat` ← 由 `View/Editor/P4WorldSceneBuilder.cs` 生成
+- `Assets/_Project/Art/Textures/*/{albedo,normal}.jpg` ← Poly Haven CC0 PBR 貼圖，由 `View/Editor/P4WorldSceneBuilder.cs` 套用至三界地形與石屋材質
+- `Assets/_Project/Art/Characters/Player.fbx` ← Mixamo 匯入位置（詳見同目錄 `MIXAMO_IMPORT_GUIDE.md`），存在時由 `P4WorldSceneBuilder.cs` 自動替換玩家模型
 
 ### 8. 獨立啟動器與版本對齊（`Launcher/`・獨立於 Unity 編譯）
 

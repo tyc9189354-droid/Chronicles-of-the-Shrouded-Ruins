@@ -16,6 +16,8 @@ namespace ShroudedRuins.View.Editor
         private const string ScenePath = "Assets/Scenes/Graybox_Test.unity";
         private const string GeneratedDir = "Assets/_Project/GeneratedWorld";
         private const string DataAssetsDir = "Assets/_Project/Data/Assets";
+        private const string ArtTexturesDir = "Assets/_Project/Art/Textures";
+        private const string MixamoPlayerPath = "Assets/_Project/Art/Characters/Player.fbx";
         private const string InputActionsPath = "Assets/SourceFiles/InputSystem/InputSystem_Actions.inputactions";
         private const string VolumeProfilePath = "Assets/SourceFiles/Settings/DefaultVolumeProfile.asset";
 
@@ -255,16 +257,20 @@ namespace ShroudedRuins.View.Editor
             terrainData.SetHeights(0, 0, heights);
             AssetDatabase.CreateAsset(terrainData, $"{GeneratedDir}/Terrain_DaHuang.asset");
 
-            // 4 Biome Textures: 0=Earth, 1=CliffRock, 2=LushGrass(Village & East Forest), 3=RedSand(West Battlefield)
-            var earthTex = CreateNoiseTexture("DaHuang_EarthTex", earthColA, earthColB, 22f);
-            var rockTex = CreateNoiseTexture("DaHuang_RockTex", new Color(0.10f, 0.10f, 0.12f), new Color(0.19f, 0.18f, 0.20f), 32f);
-            var grassTex = CreateNoiseTexture("DaHuang_GrassTex", new Color(0.13f, 0.22f, 0.11f), new Color(0.20f, 0.30f, 0.14f), 26f);
-            var sandTex = CreateNoiseTexture("DaHuang_SandTex", new Color(0.32f, 0.16f, 0.11f), new Color(0.45f, 0.22f, 0.14f), 20f);
+            // 4 Biome Textures (Poly Haven CC0 PBR Albedo + Normal): 0=Earth, 1=CliffRock, 2=LushGrass, 3=Sand
+            var earthTex = LoadPbrAlbedo("aerial_ground_rock") ?? CreateNoiseTexture("DaHuang_EarthTex", earthColA, earthColB, 22f);
+            var earthNorm = LoadPbrNormal("aerial_ground_rock");
+            var rockTex = LoadPbrAlbedo("aerial_rocks_02") ?? CreateNoiseTexture("DaHuang_RockTex", new Color(0.10f, 0.10f, 0.12f), new Color(0.19f, 0.18f, 0.20f), 32f);
+            var rockNorm = LoadPbrNormal("aerial_rocks_02");
+            var grassTex = LoadPbrAlbedo("aerial_grass_rock") ?? CreateNoiseTexture("DaHuang_GrassTex", new Color(0.13f, 0.22f, 0.11f), new Color(0.20f, 0.30f, 0.14f), 26f);
+            var grassNorm = LoadPbrNormal("aerial_grass_rock");
+            var sandTex = LoadPbrAlbedo("aerial_sand") ?? CreateNoiseTexture("DaHuang_SandTex", new Color(0.32f, 0.16f, 0.11f), new Color(0.45f, 0.22f, 0.14f), 20f);
+            var sandNorm = LoadPbrNormal("aerial_sand");
 
-            var layerEarth = new TerrainLayer { diffuseTexture = earthTex, tileSize = new Vector2(18f, 18f) };
-            var layerRock = new TerrainLayer { diffuseTexture = rockTex, tileSize = new Vector2(24f, 24f) };
-            var layerGrass = new TerrainLayer { diffuseTexture = grassTex, tileSize = new Vector2(16f, 16f) };
-            var layerSand = new TerrainLayer { diffuseTexture = sandTex, tileSize = new Vector2(20f, 20f) };
+            var layerEarth = new TerrainLayer { diffuseTexture = earthTex, normalMapTexture = earthNorm, tileSize = new Vector2(14f, 14f) };
+            var layerRock = new TerrainLayer { diffuseTexture = rockTex, normalMapTexture = rockNorm, tileSize = new Vector2(16f, 16f) };
+            var layerGrass = new TerrainLayer { diffuseTexture = grassTex, normalMapTexture = grassNorm, tileSize = new Vector2(12f, 12f) };
+            var layerSand = new TerrainLayer { diffuseTexture = sandTex, normalMapTexture = sandNorm, diffuseRemapMax = new Color(0.95f, 0.55f, 0.40f, 1f), tileSize = new Vector2(14f, 14f) };
             AssetDatabase.CreateAsset(layerEarth, $"{GeneratedDir}/Layer_DaHuang_Earth.terrainlayer");
             AssetDatabase.CreateAsset(layerRock, $"{GeneratedDir}/Layer_DaHuang_Rock.terrainlayer");
             AssetDatabase.CreateAsset(layerGrass, $"{GeneratedDir}/Layer_DaHuang_Grass.terrainlayer");
@@ -418,11 +424,13 @@ namespace ShroudedRuins.View.Editor
             terrainData.SetHeights(0, 0, heights);
             AssetDatabase.CreateAsset(terrainData, $"{GeneratedDir}/Terrain_{eraKey}.asset");
 
-            var earthTex = CreateNoiseTexture($"{eraKey}_EarthTex", earthColA, earthColB, 14f);
-            var rockTex = CreateNoiseTexture($"{eraKey}_RockTex", new Color(0.10f, 0.10f, 0.12f), new Color(0.18f, 0.18f, 0.21f), 26f);
+            var earthTex = LoadPbrAlbedo("aerial_ground_rock") ?? CreateNoiseTexture($"{eraKey}_EarthTex", earthColA, earthColB, 14f);
+            var earthNorm = LoadPbrNormal("aerial_ground_rock");
+            var rockTex = LoadPbrAlbedo("aerial_rocks_02") ?? CreateNoiseTexture($"{eraKey}_RockTex", new Color(0.10f, 0.10f, 0.12f), new Color(0.18f, 0.18f, 0.21f), 26f);
+            var rockNorm = LoadPbrNormal("aerial_rocks_02");
 
-            var layerEarth = new TerrainLayer { diffuseTexture = earthTex, tileSize = new Vector2(12f, 12f) };
-            var layerRock = new TerrainLayer { diffuseTexture = rockTex, tileSize = new Vector2(16f, 16f) };
+            var layerEarth = new TerrainLayer { diffuseTexture = earthTex, normalMapTexture = earthNorm, diffuseRemapMax = earthColB * 2.5f, tileSize = new Vector2(12f, 12f) };
+            var layerRock = new TerrainLayer { diffuseTexture = rockTex, normalMapTexture = rockNorm, diffuseRemapMax = earthColA * 2.2f, tileSize = new Vector2(14f, 14f) };
             AssetDatabase.CreateAsset(layerEarth, $"{GeneratedDir}/Layer_{eraKey}_Earth.terrainlayer");
             AssetDatabase.CreateAsset(layerRock, $"{GeneratedDir}/Layer_{eraKey}_Rock.terrainlayer");
             terrainData.terrainLayers = new[] { layerEarth, layerRock };
@@ -622,12 +630,24 @@ namespace ShroudedRuins.View.Editor
             cc.radius = 0.36f;
             cc.center = new Vector3(0f, 0.92f, 0f);
 
-            CreatePart(player.transform, PrimitiveType.Capsule, "RobeBody", new Vector3(0f, 0.85f, 0f), new Vector3(0.68f, 0.85f, 0.55f), new Color(0.10f, 0.10f, 0.12f), litShader);
-            CreatePart(player.transform, PrimitiveType.Cube, "BronzeBelt", new Vector3(0f, 0.95f, 0f), new Vector3(0.72f, 0.14f, 0.58f), new Color(0.75f, 0.58f, 0.25f), litShader, new Color(0.8f, 0.6f, 0.2f) * 0.6f);
-            CreatePart(player.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.36f, 0.38f, 0.36f), new Color(0.82f, 0.72f, 0.62f), litShader);
-            CreatePart(player.transform, PrimitiveType.Cylinder, "HairCrown", new Vector3(0f, 1.88f, 0f), new Vector3(0.18f, 0.12f, 0.18f), new Color(0.12f, 0.10f, 0.10f), litShader);
-            var sword = CreatePart(player.transform, PrimitiveType.Cube, "BackSpiritSword", new Vector3(0f, 1.15f, -0.34f), new Vector3(0.10f, 1.35f, 0.06f), new Color(0.9f, 0.78f, 0.35f), litShader, new Color(0.95f, 0.75f, 0.25f) * 1.6f);
-            sword.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            // Use Mixamo Player.fbx automatically if imported at Assets/_Project/Art/Characters/Player.fbx
+            var mixamoPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MixamoPlayerPath);
+            if (mixamoPrefab != null)
+            {
+                var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(mixamoPrefab);
+                modelInstance.name = "Mixamo_PlayerModel";
+                modelInstance.transform.SetParent(player.transform, false);
+                modelInstance.transform.localPosition = Vector3.zero;
+            }
+            else
+            {
+                CreatePart(player.transform, PrimitiveType.Capsule, "RobeBody", new Vector3(0f, 0.85f, 0f), new Vector3(0.68f, 0.85f, 0.55f), new Color(0.10f, 0.10f, 0.12f), litShader);
+                CreatePart(player.transform, PrimitiveType.Cube, "BronzeBelt", new Vector3(0f, 0.95f, 0f), new Vector3(0.72f, 0.14f, 0.58f), new Color(0.75f, 0.58f, 0.25f), litShader, new Color(0.8f, 0.6f, 0.2f) * 0.6f);
+                CreatePart(player.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.36f, 0.38f, 0.36f), new Color(0.82f, 0.72f, 0.62f), litShader);
+                CreatePart(player.transform, PrimitiveType.Cylinder, "HairCrown", new Vector3(0f, 1.88f, 0f), new Vector3(0.18f, 0.12f, 0.18f), new Color(0.12f, 0.10f, 0.10f), litShader);
+                var sword = CreatePart(player.transform, PrimitiveType.Cube, "BackSpiritSword", new Vector3(0f, 1.15f, -0.34f), new Vector3(0.10f, 1.35f, 0.06f), new Color(0.9f, 0.78f, 0.35f), litShader, new Color(0.95f, 0.75f, 0.25f) * 1.6f);
+                sword.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            }
 
             var trail = player.AddComponent<TrailRenderer>();
             trail.time = 0.28f;
@@ -661,9 +681,45 @@ namespace ShroudedRuins.View.Editor
             house.transform.position = pos;
             house.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
-            CreateLitBox(house.transform, "Walls", pos + Vector3.up * 1.8f, new Vector3(5.5f, 3.6f, 6.5f), new Color(0.26f, 0.24f, 0.21f), litShader);
+            var walls = CreateLitBoxReturn(house.transform, "Walls", pos + Vector3.up * 1.8f, new Vector3(5.5f, 3.6f, 6.5f), new Color(0.68f, 0.64f, 0.58f), litShader);
+            ApplyStonePbr(walls.GetComponent<Renderer>(), new Vector2(2f, 1.5f));
             var roof = CreateLitBoxReturn(house.transform, "Roof", pos + Vector3.up * 4.0f, new Vector3(6.4f, 0.7f, 7.4f), new Color(0.32f, 0.22f, 0.14f), litShader);
             roof.transform.localRotation = Quaternion.Euler(0f, 0f, 6f);
+        }
+
+        private static Texture2D LoadPbrAlbedo(string folder)
+        {
+            return AssetDatabase.LoadAssetAtPath<Texture2D>($"{ArtTexturesDir}/{folder}/albedo.jpg");
+        }
+
+        private static Texture2D LoadPbrNormal(string folder)
+        {
+            string path = $"{ArtTexturesDir}/{folder}/normal.jpg";
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null && importer.textureType != TextureImporterType.NormalMap)
+            {
+                importer.textureType = TextureImporterType.NormalMap;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static void ApplyStonePbr(Renderer r, Vector2 tiling)
+        {
+            if (r == null || r.sharedMaterial == null) return;
+            var albedo = LoadPbrAlbedo("cobblestone_02");
+            var normal = LoadPbrNormal("cobblestone_02");
+            if (albedo != null)
+            {
+                r.sharedMaterial.SetTexture("_BaseMap", albedo);
+                r.sharedMaterial.SetTextureScale("_BaseMap", tiling);
+            }
+            if (normal != null)
+            {
+                r.sharedMaterial.EnableKeyword("_NORMALMAP");
+                r.sharedMaterial.SetTexture("_BumpMap", normal);
+                r.sharedMaterial.SetTextureScale("_BumpMap", tiling);
+            }
         }
 
         private static void CreateLiuShenNpc(Transform parent, Vector3 pos, Shader litShader)
