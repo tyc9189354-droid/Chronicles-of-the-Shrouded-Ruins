@@ -17,6 +17,9 @@ namespace ShroudedRuins.View
         [SerializeField] private float minRadiusFromVillage = 38f;
         [SerializeField] private float maxRadiusFromVillage = 140f;
 
+        [Header("External 3D Monster Prefabs (Quaternius / RPG Monster Duo / Rock Golem)")]
+        [SerializeField] private GameObject[] monsterVisualPrefabs;
+
         private static readonly string[] BeastNames =
         {
             "赤焰凶獸", "大荒凶狼", "青鱗莽牛", "太古遺種・狻猊幼獸", "鐵背魔猿", "紫雲翼虎"
@@ -116,9 +119,13 @@ namespace ShroudedRuins.View
             col.radius = 0.55f;
 
             Color bodyColor = Color.Lerp(new Color(0.24f, 0.16f, 0.14f), new Color(0.45f, 0.12f, 0.18f), realmLevel / 10f);
-            CreatePart(beast.transform, PrimitiveType.Cylinder, "Torso", Vector3.zero, new Vector3(1.0f, 1.0f, 0.9f), bodyColor);
-            CreatePart(beast.transform, PrimitiveType.Cube, "Shoulders", new Vector3(0f, 0.6f, 0f), new Vector3(1.45f, 0.32f, 0.65f), bodyColor * 1.25f);
-            CreatePart(beast.transform, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.72f, 0.44f), new Vector3(0.5f, 0.14f, 0.14f), Color.red, new Color(1f, 0.2f, 0.15f) * 3f);
+            bool usedExternalModel = TryAttachExternalMonsterVisual(beast.transform);
+            if (!usedExternalModel)
+            {
+                CreatePart(beast.transform, PrimitiveType.Cylinder, "Torso", Vector3.zero, new Vector3(1.0f, 1.0f, 0.9f), bodyColor);
+                CreatePart(beast.transform, PrimitiveType.Cube, "Shoulders", new Vector3(0f, 0.6f, 0f), new Vector3(1.45f, 0.32f, 0.65f), bodyColor * 1.25f);
+                CreatePart(beast.transform, PrimitiveType.Cube, "Eyes", new Vector3(0f, 0.72f, 0.44f), new Vector3(0.5f, 0.14f, 0.14f), Color.red, new Color(1f, 0.2f, 0.15f) * 3f);
+            }
 
             var tag = beast.AddComponent<EntityActorTag>();
             tag.ConfigureActor(ActorRole.Beast, realmLevel, string.Empty, beastName);
@@ -126,9 +133,37 @@ namespace ShroudedRuins.View
             beast.AddComponent<HurtboxTarget>();
             beast.AddComponent<HitboxDriver>();
             beast.AddComponent<EnemyOverheadTag>();
+            if (usedExternalModel && beast.GetComponentInChildren<Animator>() != null)
+            {
+                beast.AddComponent<CharacterAnimatorBridge>();
+            }
 
             _combatLoop?.RegisterDynamicBeast(tag);
             _activeBeasts.Add(beast);
+        }
+
+        private bool TryAttachExternalMonsterVisual(Transform parent)
+        {
+            if (monsterVisualPrefabs == null || monsterVisualPrefabs.Length == 0) return false;
+
+            var valid = new List<GameObject>();
+            for (int i = 0; i < monsterVisualPrefabs.Length; i++)
+            {
+                if (monsterVisualPrefabs[i] != null) valid.Add(monsterVisualPrefabs[i]);
+            }
+            if (valid.Count == 0) return false;
+
+            GameObject chosen = valid[Random.Range(0, valid.Count)];
+            GameObject visual = Instantiate(chosen, parent, false);
+            visual.name = $"ExternalMonster_{chosen.name}";
+            visual.transform.localPosition = new Vector3(0f, -1.0f, 0f);
+            visual.transform.localRotation = Quaternion.identity;
+
+            foreach (var extraCol in visual.GetComponentsInChildren<Collider>(true))
+            {
+                Destroy(extraCol);
+            }
+            return true;
         }
 
         private void CreatePart(Transform parent, PrimitiveType type, string name, Vector3 localPos, Vector3 scale, Color color, Color? emission = null)

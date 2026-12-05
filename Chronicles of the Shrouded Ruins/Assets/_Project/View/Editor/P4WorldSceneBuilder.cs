@@ -34,6 +34,9 @@ namespace ShroudedRuins.View.Editor
 
             if (!Directory.Exists(GeneratedDir)) Directory.CreateDirectory(GeneratedDir);
             if (!Directory.Exists(DataAssetsDir)) Directory.CreateDirectory(DataAssetsDir);
+            ExternalAssetIntegrator.EnsureArtDirectories();
+            ExternalAssetIntegrator.UpgradeImportedMaterialsToUrp();
+            ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
@@ -159,6 +162,9 @@ namespace ShroudedRuins.View.Editor
             SetSerializedField(inputAdapter, "cameraRig", rig);
             SetSerializedField(inputAdapter, "combatLoop", combatLoop);
             SetSerializedField(inputAdapter, "actorTag", playerTag);
+
+            // 6.5 Wire any imported Mixamo / Quaternius / Free Game VFX Collection (URP) prefabs
+            ExternalAssetIntegrator.ApplyAllToActiveScene();
 
             // 7. Save Scene (Enemy already placed in DaHuangWorldRoot)
             string dir = Path.GetDirectoryName(ScenePath);
@@ -630,14 +636,23 @@ namespace ShroudedRuins.View.Editor
             cc.radius = 0.36f;
             cc.center = new Vector3(0f, 0.92f, 0f);
 
-            // Use Mixamo Player.fbx automatically if imported at Assets/_Project/Art/Characters/Player.fbx
-            var mixamoPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MixamoPlayerPath);
+            // Use Mixamo Player.fbx or any imported Humanoid prefab automatically
+            var mixamoPrefab = ExternalAssetIntegrator.FindPlayerCharacterPrefab();
             if (mixamoPrefab != null)
             {
                 var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(mixamoPrefab);
                 modelInstance.name = "Mixamo_PlayerModel";
                 modelInstance.transform.SetParent(player.transform, false);
                 modelInstance.transform.localPosition = Vector3.zero;
+                foreach (var extraCol in modelInstance.GetComponentsInChildren<Collider>(true))
+                {
+                    Object.DestroyImmediate(extraCol);
+                }
+                var anim = modelInstance.GetComponentInChildren<Animator>(true) ?? modelInstance.AddComponent<Animator>();
+                if (anim.runtimeAnimatorController == null)
+                {
+                    anim.runtimeAnimatorController = ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
+                }
             }
             else
             {
@@ -770,8 +785,30 @@ namespace ShroudedRuins.View.Editor
             col.height = 1.8f;
             col.center = new Vector3(0f, 0.9f, 0f);
 
-            CreatePart(npc.transform, PrimitiveType.Capsule, "Robe", new Vector3(0f, 0.85f, 0f), new Vector3(0.68f, 0.85f, 0.56f), auraColor * 0.65f, litShader);
-            CreatePart(npc.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.36f, 0.38f, 0.36f), new Color(0.84f, 0.74f, 0.64f), litShader);
+            var npcModelPrefab = ExternalAssetIntegrator.FindNpcCharacterPrefab(npcId)
+                                 ?? ExternalAssetIntegrator.FindNpcCharacterPrefab(objName);
+            if (npcModelPrefab != null)
+            {
+                var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(npcModelPrefab);
+                modelInstance.name = $"ExternalNpc_{npcModelPrefab.name}";
+                modelInstance.transform.SetParent(npc.transform, false);
+                modelInstance.transform.localPosition = Vector3.zero;
+                foreach (var extraCol in modelInstance.GetComponentsInChildren<Collider>(true))
+                {
+                    Object.DestroyImmediate(extraCol);
+                }
+                var anim = modelInstance.GetComponentInChildren<Animator>(true) ?? modelInstance.AddComponent<Animator>();
+                if (anim.runtimeAnimatorController == null)
+                {
+                    anim.runtimeAnimatorController = ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
+                }
+                npc.AddComponent<CharacterAnimatorBridge>();
+            }
+            else
+            {
+                CreatePart(npc.transform, PrimitiveType.Capsule, "Robe", new Vector3(0f, 0.85f, 0f), new Vector3(0.68f, 0.85f, 0.56f), auraColor * 0.65f, litShader);
+                CreatePart(npc.transform, PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.36f, 0.38f, 0.36f), new Color(0.84f, 0.74f, 0.64f), litShader);
+            }
             CreatePart(npc.transform, PrimitiveType.Sphere, "OverheadBeacon", new Vector3(0f, 2.35f, 0f), new Vector3(0.22f, 0.22f, 0.22f), auraColor, litShader, auraColor * 2.4f);
 
             var npcTag = npc.AddComponent<EntityActorTag>();
@@ -808,9 +845,29 @@ namespace ShroudedRuins.View.Editor
             col.height = 2.0f;
             col.radius = 0.55f;
 
-            CreatePart(enemy.transform, PrimitiveType.Cylinder, "ArmorTorso", Vector3.zero, new Vector3(1.0f, 1.0f, 0.9f), new Color(0.22f, 0.14f, 0.14f), litShader);
-            CreatePart(enemy.transform, PrimitiveType.Cube, "ShoulderPlates", new Vector3(0f, 0.6f, 0f), new Vector3(1.45f, 0.32f, 0.65f), new Color(0.35f, 0.18f, 0.16f), litShader);
-            CreatePart(enemy.transform, PrimitiveType.Cube, "CrimsonVisor", new Vector3(0f, 0.72f, 0.44f), new Vector3(0.5f, 0.14f, 0.14f), new Color(1f, 0.2f, 0.15f), litShader, new Color(1f, 0.2f, 0.15f) * 3.0f);
+            var monsterPrefabs = ExternalAssetIntegrator.FindAllMonsterPrefabs();
+            if (monsterPrefabs.Count > 0)
+            {
+                var chosen = monsterPrefabs[0];
+                var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(chosen);
+                modelInstance.name = $"ExternalMonster_{chosen.name}";
+                modelInstance.transform.SetParent(enemy.transform, false);
+                modelInstance.transform.localPosition = new Vector3(0f, -1.0f, 0f);
+                foreach (var extraCol in modelInstance.GetComponentsInChildren<Collider>(true))
+                {
+                    Object.DestroyImmediate(extraCol);
+                }
+                if (modelInstance.GetComponentInChildren<Animator>(true) != null)
+                {
+                    enemy.AddComponent<CharacterAnimatorBridge>();
+                }
+            }
+            else
+            {
+                CreatePart(enemy.transform, PrimitiveType.Cylinder, "ArmorTorso", Vector3.zero, new Vector3(1.0f, 1.0f, 0.9f), new Color(0.22f, 0.14f, 0.14f), litShader);
+                CreatePart(enemy.transform, PrimitiveType.Cube, "ShoulderPlates", new Vector3(0f, 0.6f, 0f), new Vector3(1.45f, 0.32f, 0.65f), new Color(0.35f, 0.18f, 0.16f), litShader);
+                CreatePart(enemy.transform, PrimitiveType.Cube, "CrimsonVisor", new Vector3(0f, 0.72f, 0.44f), new Vector3(0.5f, 0.14f, 0.14f), new Color(1f, 0.2f, 0.15f), litShader, new Color(1f, 0.2f, 0.15f) * 3.0f);
+            }
 
             var enemyTag = enemy.AddComponent<EntityActorTag>();
             SetSerializedField(enemyTag, "isPlayer", false);

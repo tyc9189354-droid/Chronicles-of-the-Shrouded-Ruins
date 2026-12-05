@@ -23,8 +23,24 @@ namespace ShroudedRuins.View
 
         [SerializeField] private int initialPoolSize = 12;
 
+        [Header("External URP VFX Prefabs (e.g. Free Game VFX Collection / Cartoon FX)")]
+        [SerializeField] private GameObject directHitVfxPrefab;
+        [SerializeField] private GameObject periodicFieldVfxPrefab;
+        [SerializeField] private GameObject formationVfxPrefab;
+        [SerializeField] private GameObject tribulationLightningVfxPrefab;
+
+        private sealed class PooledPrefabInstance
+        {
+            public GameObject PrefabKey;
+            public GameObject Instance;
+            public ParticleSystem[] Particles;
+            public float Remaining;
+        }
+
         private readonly Queue<PooledBurst> _available = new Queue<PooledBurst>();
         private readonly List<PooledBurst> _active = new List<PooledBurst>();
+        private readonly Dictionary<GameObject, Queue<PooledPrefabInstance>> _prefabPools = new Dictionary<GameObject, Queue<PooledPrefabInstance>>();
+        private readonly List<PooledPrefabInstance> _activePrefabs = new List<PooledPrefabInstance>();
         private Shader _particleShader;
         private Shader _litShader;
 
@@ -45,6 +61,7 @@ namespace ShroudedRuins.View
             if (ctx == null) return;
             ctx.Bus.Subscribe<HitResolvedEvent>(OnHitResolved);
             ctx.Bus.Subscribe<FormationPlacedEvent>(OnFormationPlaced);
+            ctx.Bus.Subscribe<TribulationLightningTelegraphEvent>(OnTribulationLightning);
         }
 
         private void OnDestroy()
@@ -53,6 +70,7 @@ namespace ShroudedRuins.View
             if (ctx == null) return;
             ctx.Bus.Unsubscribe<HitResolvedEvent>(OnHitResolved);
             ctx.Bus.Unsubscribe<FormationPlacedEvent>(OnFormationPlaced);
+            ctx.Bus.Unsubscribe<TribulationLightningTelegraphEvent>(OnTribulationLightning);
         }
 
         private void Update()
@@ -75,19 +93,87 @@ namespace ShroudedRuins.View
                     _available.Enqueue(item);
                 }
             }
+
+            for (int i = _activePrefabs.Count - 1; i >= 0; i--)
+            {
+                var item = _activePrefabs[i];
+                item.Remaining -= Time.deltaTime;
+                if (item.Remaining <= 0f)
+                {
+                    if (item.Instance != null) item.Instance.SetActive(false);
+                    _activePrefabs.RemoveAt(i);
+                    if (item.PrefabKey != null && _prefabPools.TryGetValue(item.PrefabKey, out var q))
+                    {
+                        q.Enqueue(item);
+                    }
+                }
+            }
         }
 
         private void OnHitResolved(HitResolvedEvent evt)
         {
-            Color color = evt.Nature == DamageNature.DirectHit
-                ? new Color(1.0f, 0.55f, 0.15f)
-                : new Color(0.95f, 0.80f, 0.30f);
-            SpawnBurst(evt.HitPoint, color, 0.45f);
+            if (evt.Nature == DamageNature.DirectHit)
+            {
+                SpawnPrefabOrFallback(directHitVfxPrefab, evt.HitPoint, new Color(1.0f, 0.55f, 0.15f), 0.75f, 0.45f);
+            }
+            else
+            {
+                SpawnPrefabOrFallback(periodicFieldVfxPrefab, evt.HitPoint, new Color(0.95f, 0.80f, 0.30f), 0.75f, 0.45f);
+            }
         }
 
         private void OnFormationPlaced(FormationPlacedEvent evt)
         {
-            SpawnBurst(evt.Center + Vector3.up * 0.2f, new Color(0.85f, 0.72f, 0.25f), 0.6f);
+            SpawnPrefabOrFallback(formationVfxPrefab, evt.Center + Vector3.up * 0.2f, new Color(0.85f, 0.72f, 0.25f), 1.4f, 0.6f);
+        }
+
+        private void OnTribulationLightning(TribulationLightningTelegraphEvent evt)
+        {
+            SpawnPrefabOrFallback(tribulationLightningVfxPrefab, evt.StrikeCenter, new Color(0.45f, 0.75f, 1.0f), 1.2f, 0.55f);
+        }
+
+        private void SpawnPrefabOrFallback(GameObject prefab, Vector3 position, Color fallbackColor, float prefabDuration, float fallbackDuration)
+        {
+            if (prefab == null)
+            {
+                SpawnBurst(position, fallbackColor, fallbackDuration);
+                return;
+            }
+
+            if (!_prefabPools.TryGetValue(prefab, out var queue))
+            {
+                queue = new Queue<PooledPrefabInstance>();
+                _prefabPools[prefab] = queue;
+            }
+
+            PooledPrefabInstance item = queue.Count > 0 ? queue.Dequeue() : null;
+            if (item == null || item.Instance == null)
+            {
+                var instance = Instantiate(prefab, transform);
+                instance.name = $"{prefab.name}_Pooled";
+                item = new PooledPrefabInstance
+                {
+                    PrefabKey = prefab,
+                    Instance = instance,
+                    Particles = instance.GetComponentsInChildren<ParticleSystem>(true)
+                };
+            }
+
+            item.Instance.transform.position = position;
+            item.Instance.SetActive(true);
+            item.Remaining = prefabDuration;
+            if (item.Particles != null)
+            {
+                for (int i = 0; i < item.Particles.Length; i++)
+                {
+                    var ps = item.Particles[i];
+                    if (ps == null) continue;
+                    ps.Clear(true);
+                    ps.Play(true);
+                }
+            }
+
+            _activePrefabs.Add(item);
         }
 
         public void SpawnBurst(Vector3 position, Color color, float duration)
