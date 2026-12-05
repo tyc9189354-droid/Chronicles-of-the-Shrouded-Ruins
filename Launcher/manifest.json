@@ -1,5 +1,5 @@
 {
-    "version":  "0.1.1",
+    "version":  "0.1.2",
     "executablePath":  "Chronicles of the Shrouded Ruins.exe",
     "confirmationThresholdBytes":  10485760,
     "files":  [
@@ -18,7 +18,7 @@
                   {
                       "path":  "Chronicles of the Shrouded Ruins_Data/boot.config",
                       "sizeBytes":  156,
-                      "sha256":  "52a222cb850e22d63d2a3fff14374908f42e2968d2ff269edd293793d7235000",
+                      "sha256":  "fbbd5ebfb03cd6be4aba12c451be2255506d6cb6ec1686e1c2d1f531b1457573",
                       "downloadUrl":  "https://github.com/tyc9189354-droid/Chronicles-of-the-Shrouded-Ruins/releases/latest/download/Chronicles.of.the.Shrouded.Ruins_Data__boot.config"
                   },
                   {
@@ -66,7 +66,7 @@
                   {
                       "path":  "Chronicles of the Shrouded Ruins_Data/Managed/ShroudedRuins.Core.dll",
                       "sizeBytes":  23040,
-                      "sha256":  "e15aadf29f6f037dfa465b88effbe8d3fd0579969944c4bdc7f8dd24e1582f8a",
+                      "sha256":  "5f002d4a69251f4041861a7e156d570c57520b2b00f72b08d5cf46933d872724",
                       "downloadUrl":  "https://github.com/tyc9189354-droid/Chronicles-of-the-Shrouded-Ruins/releases/latest/download/Chronicles.of.the.Shrouded.Ruins_Data__Managed__ShroudedRuins.Core.dll"
                   },
                   {
@@ -77,20 +77,20 @@
                   },
                   {
                       "path":  "Chronicles of the Shrouded Ruins_Data/Managed/ShroudedRuins.Engine.dll",
-                      "sizeBytes":  55296,
-                      "sha256":  "8670590232163f82796f3672ee06f98564e8c5edcd65e6c3901ca8e4b0ea9549",
+                      "sizeBytes":  57344,
+                      "sha256":  "1ef29c1752eaa8cfbabcf72697a7daefc4c0cb580cb719b598c6355512ac91bc",
                       "downloadUrl":  "https://github.com/tyc9189354-droid/Chronicles-of-the-Shrouded-Ruins/releases/latest/download/Chronicles.of.the.Shrouded.Ruins_Data__Managed__ShroudedRuins.Engine.dll"
                   },
                   {
                       "path":  "Chronicles of the Shrouded Ruins_Data/Managed/ShroudedRuins.Systems.dll",
                       "sizeBytes":  41984,
-                      "sha256":  "644e3c611d2b903ee44e89c7c933d9f1daaab8ee691007d63b6bc507cde50a1a",
+                      "sha256":  "f6f116a15a69d5f553549b45760d3997d3659fe63fec272e5dca811afb8dfa3f",
                       "downloadUrl":  "https://github.com/tyc9189354-droid/Chronicles-of-the-Shrouded-Ruins/releases/latest/download/Chronicles.of.the.Shrouded.Ruins_Data__Managed__ShroudedRuins.Systems.dll"
                   },
                   {
                       "path":  "Chronicles of the Shrouded Ruins_Data/Managed/ShroudedRuins.View.dll",
-                      "sizeBytes":  37376,
-                      "sha256":  "da37664ffa01e9ab27a098cc2ac928cde180191003ab10b2bafa726d2e7a542f",
+                      "sizeBytes":  41472,
+                      "sha256":  "f45818a88a62d6bfa20d1615e63bf9fbd2f28e5d148bc559871d1839a7367cf6",
                       "downloadUrl":  "https://github.com/tyc9189354-droid/Chronicles-of-the-Shrouded-Ruins/releases/latest/download/Chronicles.of.the.Shrouded.Ruins_Data__Managed__ShroudedRuins.View.dll"
                   },
                   {
