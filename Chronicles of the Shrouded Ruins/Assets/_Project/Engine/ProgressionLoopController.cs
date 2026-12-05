@@ -78,6 +78,9 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Subscribe<CombatStateChangedEvent>(OnCombatStateChanged);
             ctx.Bus.Subscribe<UiSaveGameRequestEvent>(OnUiSaveGame);
             ctx.Bus.Subscribe<UiQuitGameRequestEvent>(OnUiQuitGame);
+            ctx.Bus.Subscribe<UiStartNewGameRequestEvent>(OnUiStartNewGame);
+            ctx.Bus.Subscribe<UiLoadGameRequestEvent>(OnUiLoadGame);
+            ctx.Bus.Subscribe<UiApplySettingsRequestEvent>(OnUiApplySettings);
         }
 
         private void OnDestroy()
@@ -95,6 +98,9 @@ namespace ShroudedRuins.Engine
                 ctx.Bus.Unsubscribe<CombatStateChangedEvent>(OnCombatStateChanged);
                 ctx.Bus.Unsubscribe<UiSaveGameRequestEvent>(OnUiSaveGame);
                 ctx.Bus.Unsubscribe<UiQuitGameRequestEvent>(OnUiQuitGame);
+                ctx.Bus.Unsubscribe<UiStartNewGameRequestEvent>(OnUiStartNewGame);
+                ctx.Bus.Unsubscribe<UiLoadGameRequestEvent>(OnUiLoadGame);
+                ctx.Bus.Unsubscribe<UiApplySettingsRequestEvent>(OnUiApplySettings);
             }
             _tribulationSystem?.Dispose();
             _samsaraSystem?.Dispose();
@@ -322,6 +328,79 @@ namespace ShroudedRuins.Engine
 #else
             Application.Quit();
 #endif
+        }
+
+        private void OnUiStartNewGame(UiStartNewGameRequestEvent evt)
+        {
+            OnUiRestartRun(new UiRestartRunRequestEvent());
+            if (_playerActor != null)
+            {
+                combatLoop?.CombatSystem?.ReviveActor(_playerActor.Id);
+            }
+        }
+
+        private void OnUiLoadGame(UiLoadGameRequestEvent evt)
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx == null || _saveSystem == null) return;
+
+            var run = _saveSystem.LoadRun();
+            if (run == null)
+            {
+                ctx.Bus.Publish(new GameLoadedEvent
+                {
+                    Success = false,
+                    Message = "找不到存檔紀錄，請先「開新遊戲」並存檔。",
+                    LoadedEra = EraRealm.DaHuang
+                });
+                return;
+            }
+
+            ctx.StateStore.ResetForNewRun(keepSamsaraInheritance: true);
+            ctx.StateStore.SetIdentity(run.OriginId, ctx.StateStore.Snapshot.ConstitutionId, run.CurrentEra, run.CurrentNodeId, run.LifespanRemainingYears);
+            ctx.StateStore.SetDaoFoundation(run.DaoPurity, run.Impurities);
+            ctx.StateStore.SetSamsaraMastery(run.SamsaraMastery);
+
+            if (run.PathRealms != null)
+            {
+                for (int i = 0; i < run.PathRealms.Count; i++)
+                {
+                    ctx.StateStore.SetRealmLevel(run.PathRealms[i].Path, run.PathRealms[i].Level);
+                }
+            }
+            if (run.InventoryItems != null)
+            {
+                for (int i = 0; i < run.InventoryItems.Count; i++)
+                {
+                    ctx.StateStore.SetItemCount(run.InventoryItems[i].ItemId, run.InventoryItems[i].Count);
+                }
+            }
+            if (run.UnlockedAchievements != null)
+            {
+                for (int i = 0; i < run.UnlockedAchievements.Count; i++)
+                {
+                    ctx.StateStore.UnlockAchievement(run.UnlockedAchievements[i]);
+                }
+            }
+
+            if (_playerActor != null && combatLoop?.CombatSystem != null)
+            {
+                combatLoop.CombatSystem.UpgradeActorRealmStats(_playerActor.Id, ctx.StateStore.Snapshot.GetMaxRealmLevel());
+            }
+
+            ctx.Bus.Publish(new GameLoadedEvent
+            {
+                Success = true,
+                Message = "存檔載入成功！",
+                LoadedEra = run.CurrentEra
+            });
+        }
+
+        private void OnUiApplySettings(UiApplySettingsRequestEvent evt)
+        {
+            AudioListener.volume = Mathf.Clamp01(evt.MasterVolume);
+            var rig = FindAnyObjectByType<ThirdPersonCameraRig>();
+            rig?.SetMouseSensitivity(evt.MouseSensitivityMultiplier);
         }
 
         private (List<OriginSO> origins, List<ConstitutionSO> constitutions) ResolveOriginAndConstitutionPools()

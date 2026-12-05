@@ -37,6 +37,23 @@ namespace ShroudedRuins.Core
 
     public struct UiQuitGameRequestEvent : IGameEvent { }
 
+    public struct UiStartNewGameRequestEvent : IGameEvent { }
+
+    public struct UiLoadGameRequestEvent : IGameEvent { }
+
+    public struct UiApplySettingsRequestEvent : IGameEvent
+    {
+        public float MasterVolume;
+        public float MouseSensitivityMultiplier;
+    }
+
+    public struct GameLoadedEvent : IGameEvent
+    {
+        public bool Success;
+        public string Message;
+        public EraRealm LoadedEra;
+    }
+
     public struct GameSavedEvent : IGameEvent
     {
         public string SavePath;

@@ -67,6 +67,10 @@
 | `UiQuitGameRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/ProgressionLoopController.cs` |
 | `GameSavedEvent` | `Core/P4Contracts.cs` | `Engine/ProgressionLoopController.cs` | `View/HudController.cs` |
 | `AchievementUnlockedEvent` | `Core/P4Contracts.cs` | `Systems/AchievementSystem.cs` | `View/HudController.cs` |
+| `UiStartNewGameRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/ProgressionLoopController.cs` |
+| `UiLoadGameRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/ProgressionLoopController.cs` |
+| `UiApplySettingsRequestEvent` | `Core/P4Contracts.cs` | `View/HudController.cs` | `Engine/ProgressionLoopController.cs` |
+| `GameLoadedEvent` | `Core/P4Contracts.cs` | `Engine/ProgressionLoopController.cs` | `Engine/WorldSceneStreamer.cs`, `View/HudController.cs` |
 | `EnterRiverOfTimeRequestEvent` | `Core/RiverOfTimeContracts.cs` | （待 UI / 觸發器發布） | （待串接 `WorldSceneStreamer`） |
 | `CompleteRiverCrossingRequestEvent` | `Core/RiverOfTimeContracts.cs` | （待 UI / 觸發器發布） | `Engine/WorldSceneStreamer.cs` |
 | `RiverOfTimeStateChangedEvent` | `Core/RiverOfTimeContracts.cs` | `Systems/RiverOfTimeSystem.cs` | `View/HudController.cs` |

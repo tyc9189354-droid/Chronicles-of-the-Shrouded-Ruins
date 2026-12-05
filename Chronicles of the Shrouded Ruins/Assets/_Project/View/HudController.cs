@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using ShroudedRuins.Core;
 using ShroudedRuins.Data;
@@ -36,6 +37,18 @@ namespace ShroudedRuins.View
         private Image _chargeFill;
         private Text _chargeLabel;
 
+        private GameObject _statusPanelGo;
+        private GameObject _chargeBarBgGo;
+        private GameObject _starHintGo;
+        private GameObject _titleMenuPanel;
+        private GameObject _optionsPanel;
+        private Text _titleHintText;
+        private Text _volumeLabelText;
+        private Text _sensitivityLabelText;
+        private float _masterVolume = 1.0f;
+        private float _mouseSensitivity = 1.0f;
+        private bool _optionsOpenedFromPause;
+
         private GameObject _starMapPanel;
         private GameObject _karmaPanel;
         private GameObject _deathPanel;
@@ -70,6 +83,8 @@ namespace ShroudedRuins.View
             FindPlayerId();
             EnsureEventSystem();
             BuildHudCanvas();
+            SetGameplayHudVisible(false);
+            UpdateCursorForPanels();
 
             var ctx = GameRuntimeContext.Instance;
             if (ctx != null)
@@ -92,6 +107,7 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
                 ctx.Bus.Subscribe<FlightRejectedEvent>(OnFlightRejected);
                 ctx.Bus.Subscribe<GameSavedEvent>(OnGameSaved);
+                ctx.Bus.Subscribe<GameLoadedEvent>(OnGameLoaded);
                 ctx.Bus.Subscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
             }
         }
@@ -118,6 +134,7 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
             ctx.Bus.Unsubscribe<FlightRejectedEvent>(OnFlightRejected);
             ctx.Bus.Unsubscribe<GameSavedEvent>(OnGameSaved);
+            ctx.Bus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
             ctx.Bus.Unsubscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
         }
 
@@ -373,6 +390,27 @@ namespace ShroudedRuins.View
             }
         }
 
+        private void OnGameLoaded(GameLoadedEvent evt)
+        {
+            if (evt.Success)
+            {
+                if (_titleMenuPanel != null) _titleMenuPanel.SetActive(false);
+                SetGameplayHudVisible(true);
+                UpdateCursorForPanels();
+                if (_combatFeedText != null)
+                {
+                    _combatFeedText.color = JadeGreen;
+                    _combatFeedText.text = $"【{evt.Message}】";
+                    _feedTimer = 2.6f;
+                }
+            }
+            else if (_titleHintText != null)
+            {
+                _titleHintText.color = CinnabarRed;
+                _titleHintText.text = evt.Message;
+            }
+        }
+
         private void OnAchievementUnlocked(AchievementUnlockedEvent evt)
         {
             if (_combatFeedText != null)
@@ -389,7 +427,14 @@ namespace ShroudedRuins.View
 
         private void HandleEscapePressed()
         {
+            if (_titleMenuPanel != null && _titleMenuPanel.activeSelf) return;
             if (_deathPanel != null && _deathPanel.activeSelf) return;
+
+            if (_optionsPanel != null && _optionsPanel.activeSelf)
+            {
+                CloseOptionsPanel();
+                return;
+            }
 
             if (_achievementsPanel != null && _achievementsPanel.activeSelf)
             {
@@ -424,7 +469,9 @@ namespace ShroudedRuins.View
 
         private bool IsAnyPanelOpen()
         {
-            return (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
+            return (_titleMenuPanel != null && _titleMenuPanel.activeSelf)
+                || (_optionsPanel != null && _optionsPanel.activeSelf)
+                || (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
                 || (_achievementsPanel != null && _achievementsPanel.activeSelf)
                 || (_starMapPanel != null && _starMapPanel.activeSelf)
                 || (_karmaPanel != null && _karmaPanel.activeSelf)
@@ -433,7 +480,9 @@ namespace ShroudedRuins.View
 
         private void UpdateCursorForPanels()
         {
-            bool pauseOpen = (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
+            bool pauseOpen = (_titleMenuPanel != null && _titleMenuPanel.activeSelf)
+                          || (_optionsPanel != null && _optionsPanel.activeSelf)
+                          || (_pauseMenuPanel != null && _pauseMenuPanel.activeSelf)
                           || (_achievementsPanel != null && _achievementsPanel.activeSelf);
             bool anyOpen = IsAnyPanelOpen();
 
@@ -534,11 +583,11 @@ namespace ShroudedRuins.View
             canvasGo.AddComponent<GraphicRaycaster>();
 
             // Top-Left Ancient Scroll Panel
-            var statusPanel = CreatePanel(canvasGo.transform, "StatusPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(510f, 200f));
-            _statusText = CreateText(statusPanel.transform, "StatusText", "", 16, BronzeGold, TextAnchor.UpperLeft, new Vector2(0f, -12f), new Vector2(478f, 138f));
+            _statusPanelGo = CreatePanel(canvasGo.transform, "StatusPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(510f, 200f));
+            _statusText = CreateText(_statusPanelGo.transform, "StatusText", "", 16, BronzeGold, TextAnchor.UpperLeft, new Vector2(0f, -12f), new Vector2(478f, 138f));
 
             // HP Bar inside Status Panel
-            var hpBg = CreatePanel(statusPanel.transform, "HpBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(476f, 26f));
+            var hpBg = CreatePanel(_statusPanelGo.transform, "HpBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(476f, 26f));
             var hpFillGo = new GameObject("HpFill");
             hpFillGo.transform.SetParent(hpBg.transform, false);
             _hpFill = hpFillGo.AddComponent<Image>();
@@ -565,9 +614,9 @@ namespace ShroudedRuins.View
             _combatFeedText.rectTransform.pivot = new Vector2(0.5f, 0f);
 
             // Bottom Charge / Overcharge Bar with Threshold Marker
-            var chargeBg = CreatePanel(canvasGo.transform, "ChargeBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(760f, 40f));
+            _chargeBarBgGo = CreatePanel(canvasGo.transform, "ChargeBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 32f), new Vector2(760f, 40f));
             var fillGo = new GameObject("ChargeFill");
-            fillGo.transform.SetParent(chargeBg.transform, false);
+            fillGo.transform.SetParent(_chargeBarBgGo.transform, false);
             _chargeFill = fillGo.AddComponent<Image>();
             _chargeFill.color = BronzeGold;
             var fillRt = _chargeFill.rectTransform;
@@ -578,7 +627,7 @@ namespace ShroudedRuins.View
 
             // Overcharge threshold vertical line (1.5 / 2.5 = 0.6)
             var markerGo = new GameObject("OverchargeMarker");
-            markerGo.transform.SetParent(chargeBg.transform, false);
+            markerGo.transform.SetParent(_chargeBarBgGo.transform, false);
             var markerImg = markerGo.AddComponent<Image>();
             markerImg.color = CinnabarRed;
             var markerRt = markerImg.rectTransform;
@@ -587,14 +636,14 @@ namespace ShroudedRuins.View
             markerRt.anchorMax = new Vector2(ratioPos, 1f);
             markerRt.sizeDelta = new Vector2(4f, 0f);
 
-            _chargeLabel = CreateText(chargeBg.transform, "ChargeLabel", "", 15, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(750f, 34f));
+            _chargeLabel = CreateText(_chargeBarBgGo.transform, "ChargeLabel", "", 15, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(750f, 34f));
             _chargeLabel.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             _chargeLabel.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             _chargeLabel.rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
             // Top-Right Star Map Toggle Hint & Panel
-            var starHint = CreatePanel(canvasGo.transform, "StarMapBadge", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(240f, 38f));
-            var sealTxt = CreateText(starHint.transform, "BadgeTxt", "【M】星圖  |  【Esc】系統選單", 15, BronzeGold, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(230f, 34f));
+            _starHintGo = CreatePanel(canvasGo.transform, "StarMapBadge", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(240f, 38f));
+            var sealTxt = CreateText(_starHintGo.transform, "BadgeTxt", "【M】星圖  |  【Esc】系統選單", 15, BronzeGold, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(230f, 34f));
             sealTxt.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             sealTxt.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             sealTxt.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -629,13 +678,14 @@ namespace ShroudedRuins.View
             _deathPanel.SetActive(false);
 
             // Esc Pause Menu Panel
-            _pauseMenuPanel = CreatePanel(canvasGo.transform, "PauseMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(380f, 360f));
+            _pauseMenuPanel = CreatePanel(canvasGo.transform, "PauseMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(380f, 415f));
             CreateText(_pauseMenuPanel.transform, "PauseTitle", "【系統選單】", 24, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -20f), new Vector2(340f, 36f));
             _pauseSaveHintText = CreateText(_pauseMenuPanel.transform, "SaveHint", "", 14, JadeGreen, TextAnchor.MiddleCenter, new Vector2(0f, -58f), new Vector2(340f, 24f));
             CreateButton(_pauseMenuPanel.transform, "繼續遊戲", new Vector2(0f, -92f), new Vector2(260f, 44f), ResumeFromPauseMenu);
             CreateButton(_pauseMenuPanel.transform, "立即存檔", new Vector2(0f, -150f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiSaveGameRequestEvent()));
             CreateButton(_pauseMenuPanel.transform, "成就列表", new Vector2(0f, -208f), new Vector2(260f, 44f), OpenAchievementsPanel);
-            CreateButton(_pauseMenuPanel.transform, "離開遊戲", new Vector2(0f, -266f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiQuitGameRequestEvent()));
+            CreateButton(_pauseMenuPanel.transform, "遊戲選項", new Vector2(0f, -266f), new Vector2(260f, 44f), () => OpenOptionsPanel(fromPause: true));
+            CreateButton(_pauseMenuPanel.transform, "離開遊戲", new Vector2(0f, -324f), new Vector2(260f, 44f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiQuitGameRequestEvent()));
             _pauseMenuPanel.SetActive(false);
 
             // Achievements Panel
@@ -644,6 +694,87 @@ namespace ShroudedRuins.View
             _achievementsListText = CreateText(_achievementsPanel.transform, "AchList", "", 16, Color.white, TextAnchor.UpperLeft, new Vector2(0f, -66f), new Vector2(500f, 270f));
             CreateButton(_achievementsPanel.transform, "返回選單", new Vector2(0f, -354f), new Vector2(200f, 42f), CloseAchievementsPanel);
             _achievementsPanel.SetActive(false);
+
+            // Title / Main Menu Screen (shown on game launch)
+            _titleMenuPanel = CreatePanel(canvasGo.transform, "TitleMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1920f, 1080f));
+            _titleMenuPanel.GetComponent<Image>().color = new Color(0.04f, 0.038f, 0.035f, 0.94f);
+            var titleCard = CreatePanel(_titleMenuPanel.transform, "TitleCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 430f));
+            CreateText(titleCard.transform, "GameTitle", "【遮天墟紀】", 34, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -26f), new Vector2(420f, 46f));
+            CreateText(titleCard.transform, "GameSubtitle", "Chronicles of the Shrouded Ruins", 15, new Color(0.75f, 0.72f, 0.66f), TextAnchor.UpperCenter, new Vector2(0f, -74f), new Vector2(420f, 24f));
+            _titleHintText = CreateText(titleCard.transform, "TitleHint", "", 15, BronzeGold, TextAnchor.MiddleCenter, new Vector2(0f, -106f), new Vector2(420f, 28f));
+            CreateButton(titleCard.transform, "開新遊戲", new Vector2(0f, -148f), new Vector2(280f, 48f), StartNewGameFromTitle);
+            CreateButton(titleCard.transform, "載入存檔", new Vector2(0f, -210f), new Vector2(280f, 48f), LoadGameFromTitle);
+            CreateButton(titleCard.transform, "遊戲選項", new Vector2(0f, -272f), new Vector2(280f, 48f), () => OpenOptionsPanel(fromPause: false));
+            CreateButton(titleCard.transform, "離開遊戲", new Vector2(0f, -334f), new Vector2(280f, 48f), () => GameRuntimeContext.Instance?.Bus.Publish(new UiQuitGameRequestEvent()));
+
+            // Options Panel
+            _optionsPanel = CreatePanel(canvasGo.transform, "OptionsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(460f, 320f));
+            CreateText(_optionsPanel.transform, "OptTitle", "【遊戲選項】", 24, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -20f), new Vector2(420f, 36f));
+            _volumeLabelText = CreateText(_optionsPanel.transform, "VolLabel", "主音量：100%", 18, Color.white, TextAnchor.MiddleCenter, new Vector2(0f, -86f), new Vector2(220f, 36f));
+            CreateButton(_optionsPanel.transform, "-", new Vector2(-145f, -86f), new Vector2(52f, 38f), () => AdjustVolume(-0.1f));
+            CreateButton(_optionsPanel.transform, "+", new Vector2(145f, -86f), new Vector2(52f, 38f), () => AdjustVolume(0.1f));
+
+            _sensitivityLabelText = CreateText(_optionsPanel.transform, "SensLabel", "視角靈敏度：1.0x", 18, Color.white, TextAnchor.MiddleCenter, new Vector2(0f, -150f), new Vector2(220f, 36f));
+            CreateButton(_optionsPanel.transform, "-", new Vector2(-145f, -150f), new Vector2(52f, 38f), () => AdjustSensitivity(-0.2f));
+            CreateButton(_optionsPanel.transform, "+", new Vector2(145f, -150f), new Vector2(52f, 38f), () => AdjustSensitivity(0.2f));
+
+            CreateButton(_optionsPanel.transform, "套用並返回", new Vector2(0f, -240f), new Vector2(220f, 44f), CloseOptionsPanel);
+            _optionsPanel.SetActive(false);
+        }
+
+        private void SetGameplayHudVisible(bool visible)
+        {
+            if (_statusPanelGo != null) _statusPanelGo.SetActive(visible);
+            if (_chargeBarBgGo != null) _chargeBarBgGo.SetActive(visible);
+            if (_starHintGo != null) _starHintGo.SetActive(visible);
+            if (_sealedText != null) _sealedText.gameObject.SetActive(visible);
+        }
+
+        private void StartNewGameFromTitle()
+        {
+            GameRuntimeContext.Instance?.Bus.Publish(new UiStartNewGameRequestEvent());
+            if (_titleMenuPanel != null) _titleMenuPanel.SetActive(false);
+            SetGameplayHudVisible(true);
+            UpdateCursorForPanels();
+        }
+
+        private void LoadGameFromTitle()
+        {
+            GameRuntimeContext.Instance?.Bus.Publish(new UiLoadGameRequestEvent());
+        }
+
+        private void OpenOptionsPanel(bool fromPause)
+        {
+            _optionsOpenedFromPause = fromPause;
+            if (fromPause && _pauseMenuPanel != null) _pauseMenuPanel.SetActive(false);
+            if (!fromPause && _titleMenuPanel != null) _titleMenuPanel.SetActive(false);
+            if (_optionsPanel != null) _optionsPanel.SetActive(true);
+            UpdateCursorForPanels();
+        }
+
+        private void CloseOptionsPanel()
+        {
+            GameRuntimeContext.Instance?.Bus.Publish(new UiApplySettingsRequestEvent
+            {
+                MasterVolume = _masterVolume,
+                MouseSensitivityMultiplier = _mouseSensitivity
+            });
+            if (_optionsPanel != null) _optionsPanel.SetActive(false);
+            if (_optionsOpenedFromPause && _pauseMenuPanel != null) _pauseMenuPanel.SetActive(true);
+            else if (!_optionsOpenedFromPause && _titleMenuPanel != null) _titleMenuPanel.SetActive(true);
+            UpdateCursorForPanels();
+        }
+
+        private void AdjustVolume(float delta)
+        {
+            _masterVolume = Mathf.Clamp(_masterVolume + delta, 0f, 1f);
+            if (_volumeLabelText != null) _volumeLabelText.text = $"主音量：{_masterVolume * 100f:0}%";
+        }
+
+        private void AdjustSensitivity(float delta)
+        {
+            _mouseSensitivity = Mathf.Clamp(_mouseSensitivity + delta, 0.4f, 2.6f);
+            if (_sensitivityLabelText != null) _sensitivityLabelText.text = $"視角靈敏度：{_mouseSensitivity:0.0}x";
         }
 
         private void ResumeFromPauseMenu()

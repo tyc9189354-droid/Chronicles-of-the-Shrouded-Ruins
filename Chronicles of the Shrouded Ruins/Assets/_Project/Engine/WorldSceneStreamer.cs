@@ -78,6 +78,7 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Subscribe<RiverOfTimeBacklashEvent>(OnRiverBacklash);
             ctx.Bus.Subscribe<OnSamsaraResetEvent>(OnSamsaraReset);
             ctx.Bus.Subscribe<UiRestartRunRequestEvent>(OnUiRestartRun);
+            ctx.Bus.Subscribe<GameLoadedEvent>(OnGameLoaded);
         }
 
         private void OnDestroy()
@@ -91,6 +92,7 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Unsubscribe<RiverOfTimeBacklashEvent>(OnRiverBacklash);
             ctx.Bus.Unsubscribe<OnSamsaraResetEvent>(OnSamsaraReset);
             ctx.Bus.Unsubscribe<UiRestartRunRequestEvent>(OnUiRestartRun);
+            ctx.Bus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
         }
 
         private void Update()
@@ -231,6 +233,28 @@ namespace ShroudedRuins.Engine
         private void OnUiRestartRun(UiRestartRunRequestEvent evt)
         {
             ResetToDaHuang();
+        }
+
+        private void OnGameLoaded(GameLoadedEvent evt)
+        {
+            if (!evt.Success) return;
+            GameObject targetRoot = evt.LoadedEra switch
+            {
+                EraRealm.DaHuang => daHuangWorldRoot,
+                EraRealm.Beidou => beidouWorldRoot,
+                EraRealm.Kunlun => kunlunWorldRoot,
+                _ => daHuangWorldRoot
+            };
+            Transform anchor = evt.LoadedEra switch
+            {
+                EraRealm.DaHuang => daHuangAnchor,
+                EraRealm.Beidou => beidouAnchor,
+                EraRealm.Kunlun => kunlunAnchor,
+                _ => daHuangAnchor
+            };
+            ActivateOnlyWorld(targetRoot);
+            TeleportPlayerTo(anchor);
+            ApplyEraAtmosphere(evt.LoadedEra, isRiver: false);
         }
 
         private void ResetToDaHuang()

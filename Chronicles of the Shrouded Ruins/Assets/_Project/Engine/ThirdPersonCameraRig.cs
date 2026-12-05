@@ -34,6 +34,7 @@ namespace ShroudedRuins.Engine
         private float _pitch = 15f;
         private float _currentDistance;
         private EntityActorTag _lockedTarget;
+        private float _sensitivityMultiplier = 1f;
 
         public bool IsLockedOn => _lockedTarget != null;
         public Transform LockedTargetTransform => _lockedTarget != null ? _lockedTarget.LockOnPoint : null;
@@ -76,13 +77,18 @@ namespace ShroudedRuins.Engine
             }
         }
 
+        public void SetMouseSensitivity(float multiplier)
+        {
+            _sensitivityMultiplier = Mathf.Clamp(multiplier, 0.2f, 3.0f);
+        }
+
         public void ApplyLookIntent(LookIntent intent)
         {
             if (_lockedTarget != null) return;
 
-            _yaw += intent.LookDelta.x * sensitivityX;
+            _yaw += intent.LookDelta.x * sensitivityX * _sensitivityMultiplier;
             float ySign = invertY ? 1f : -1f;
-            _pitch = Mathf.Clamp(_pitch + intent.LookDelta.y * sensitivityY * ySign, minPitch, maxPitch);
+            _pitch = Mathf.Clamp(_pitch + intent.LookDelta.y * sensitivityY * _sensitivityMultiplier * ySign, minPitch, maxPitch);
         }
 
         public void ToggleLockOn()
