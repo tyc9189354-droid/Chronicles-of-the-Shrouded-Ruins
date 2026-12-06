@@ -3,6 +3,7 @@ using ShroudedRuins.Core;
 using ShroudedRuins.Data;
 using ShroudedRuins.Engine;
 using UnityEngine;
+using EntityId = ShroudedRuins.Core.EntityId;
 
 namespace ShroudedRuins.View
 {
