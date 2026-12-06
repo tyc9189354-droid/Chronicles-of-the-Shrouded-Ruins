@@ -85,4 +85,35 @@ namespace ShroudedRuins.Core
         public int RewardCount { get; init; }
         public string Message { get; init; }
     }
+
+    /// <summary>
+    /// UI/Input -> Engine request to consume a rescue talisman (e.g. LiuShen Leaf or Village Bone Talisman)
+    /// and summon a Stone Village defender to aid the player in the wilderness.
+    /// </summary>
+    public readonly struct UiUseRescueTalismanRequestEvent : IGameEvent
+    {
+        public string ItemId { get; init; }
+    }
+
+    public readonly struct VillageRescueSummonedEvent : IGameEvent
+    {
+        public bool Succeeded { get; init; }
+        public string ItemId { get; init; }
+        public string RescuerNpcKey { get; init; }
+        public string RescuerDisplayName { get; init; }
+        public Vector3 SummonPosition { get; init; }
+        public float DurationSeconds { get; init; }
+        public string Message { get; init; }
+    }
+
+    public readonly struct VillageRescueEndedEvent : IGameEvent
+    {
+        public string RescuerNpcKey { get; init; }
+        public string Summary { get; init; }
+    }
+}
+
+namespace System.Runtime.CompilerServices
+{
+    internal static class IsExternalInit { }
 }

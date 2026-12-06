@@ -203,5 +203,90 @@ namespace ShroudedRuins.Tests.EditMode
             Assert.IsTrue(healingCompletedFired);
             Assert.AreEqual(NpcRecoveryState.None, ai.GetRecoveryState(normalNpc));
         }
+
+        [Test]
+        public void StoneVillageNpc_StaysInsideLeash_UnlessThreatInVillageOrSummonedByTalisman()
+        {
+            var clock = new GameClock();
+            var bus = new EventBus();
+            var store = new GameStateStore();
+            using var ai = new NpcFactionAiSystem(clock, bus, store, seed: 1)
+            {
+                VillageDefenseLeashRadius = 32f,
+                RescueDurationSeconds = 4f
+            };
+            ai.SetVillageDefenseZones(Vector3.zero, new Vector3(0f, 0f, 28f), alertGatherRadius: 35f, defenseAssistRadius: 32f);
+
+            var player = new EntityId(1);
+            var shiHao = new EntityId(2);
+            var shiLinhu = new EntityId(3);
+            var wildBeast = new EntityId(4);
+
+            ai.SetPlayerId(player);
+            ai.RegisterNpc(shiHao, "npc_shihao", isLiuShen: false, aggroRadius: 40f, attackRange: 3f, moveSpeed: 5f, disposition: DispositionAlignment.Friendly);
+            ai.RegisterNpc(shiLinhu, "npc_shilinhu", isLiuShen: false, aggroRadius: 20f, attackRange: 5f, moveSpeed: 6f, disposition: DispositionAlignment.Friendly);
+            store.SetNpcAffinity("npc_shihao", 80);
+            store.SetNpcAffinity("npc_shilinhu", 80);
+
+            Vector3 playerPos = new Vector3(100f, 0f, 100f);
+            Vector3 shiHaoPos = new Vector3(25f, 0f, 0f);
+            Vector3 shiLinhuPos = new Vector3(0f, 0f, 20f);
+            // Beast is at (48, 0, 0) - within ShiHao's aggroRadius (40) from (25, 0, 0), but OUTSIDE Stone Village leash (32)!
+            Vector3 beastPos = new Vector3(48f, 0f, 0f);
+
+            bool shiHaoAttacked = false;
+            clock.Tick(0.5f);
+            ai.Tick(
+                playerPos,
+                new List<EntityId> { wildBeast },
+                _ => true,
+                id => id == shiHao ? shiHaoPos : id == shiLinhu ? shiLinhuPos : beastPos,
+                (id, step) => { if (id == shiHao) shiHaoPos += step; },
+                (atk, _) => { if (atk == shiHao) shiHaoAttacked = true; });
+
+            Assert.IsFalse(shiHaoAttacked);
+            Assert.LessOrEqual(new Vector2(shiHaoPos.x, shiHaoPos.z).magnitude, 32.01f);
+
+            // Now grant player 1 LiuShen Leaf and summon rescue at wilderness (100, 0, 100)
+            store.AddItemCount(NpcTradeCatalog.LiuShenLeafItemId, 1);
+            beastPos = new Vector3(103f, 0f, 100f);
+
+            bool rescueSummoned = false;
+            bool rescueEnded = false;
+            bus.Subscribe<VillageRescueSummonedEvent>(e => { if (e.Succeeded) rescueSummoned = true; });
+            bus.Subscribe<VillageRescueEndedEvent>(_ => rescueEnded = true);
+
+            Assert.IsTrue(ai.TrySummonVillageRescue(playerPos, NpcTradeCatalog.LiuShenLeafItemId));
+            Assert.IsTrue(rescueSummoned);
+            Assert.AreEqual(0, store.Snapshot.GetItemCount(NpcTradeCatalog.LiuShenLeafItemId));
+            Assert.IsTrue(ai.IsNpcOnRescueDuty(shiLinhu));
+
+            EntityId rescueTarget = EntityId.Invalid;
+            clock.Tick(0.5f);
+            ai.Tick(
+                playerPos,
+                new List<EntityId> { wildBeast },
+                _ => true,
+                id => id == shiLinhu ? shiLinhuPos : id == shiHao ? shiHaoPos : beastPos,
+                (id, step) => { if (id == shiLinhu) shiLinhuPos += step; },
+                (atk, tgt) => { if (atk == shiLinhu) rescueTarget = tgt; },
+                teleportStep: (id, pos) => { if (id == shiLinhu) shiLinhuPos = pos; });
+
+            Assert.AreEqual(wildBeast, rescueTarget);
+            Assert.Greater(shiLinhuPos.x, 90f);
+
+            // After rescue duration expires, rescuer ends rescue duty and returns toward Stone Village
+            clock.Tick(4.0f);
+            ai.Tick(
+                playerPos,
+                new List<EntityId> { wildBeast },
+                _ => true,
+                id => id == shiLinhu ? shiLinhuPos : id == shiHao ? shiHaoPos : beastPos,
+                (id, step) => { if (id == shiLinhu) shiLinhuPos += step; },
+                null);
+
+            Assert.IsTrue(rescueEnded);
+            Assert.IsFalse(ai.IsNpcOnRescueDuty(shiLinhu));
+        }
     }
 }

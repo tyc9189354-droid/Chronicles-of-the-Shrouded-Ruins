@@ -43,6 +43,9 @@ namespace ShroudedRuins.Systems
             public NpcRecoveryState RecoveryState;
             public float HealTimer;
             public float MaxHealthCached = 200f;
+            public float RescueRemaining;
+            public bool NeedsRescueTeleport;
+            public Vector3 RescueTeleportPos;
         }
 
         private readonly GameClock _clock;
@@ -66,6 +69,9 @@ namespace ShroudedRuins.Systems
         public float RallyChance { get; set; } = 0.60f;
         public float RallyRadius { get; set; } = 28f;
         public float HealDurationSeconds { get; set; } = 10f;
+        public float VillageDefenseLeashRadius { get; set; } = 32f;
+        public float RescueDurationSeconds { get; set; } = 25f;
+        public bool IsQuestDefenseAuthorized { get; set; }
 
         public NpcFactionAiSystem(GameClock clock, EventBus eventBus, GameStateStore stateStore, int? seed = null)
         {
@@ -161,6 +167,88 @@ namespace ShroudedRuins.Systems
 
         public bool IsNpcHostileToPlayer(EntityId id) => _npcs.TryGetValue(id, out var npc) && npc.IsHostileToPlayer;
         public NpcRecoveryState GetRecoveryState(EntityId id) => _npcs.TryGetValue(id, out var npc) ? npc.RecoveryState : NpcRecoveryState.None;
+        public bool IsNpcOnRescueDuty(EntityId id) => _npcs.TryGetValue(id, out var npc) && npc.RescueRemaining > 0f;
+
+        public static bool IsStoneVillageDefenderKey(string npcKey)
+        {
+            if (string.IsNullOrEmpty(npcKey)) return false;
+            return npcKey == "npc_shiyunfeng" ||
+                   npcKey == "npc_shilinhu" ||
+                   npcKey == "npc_shihao" ||
+                   npcKey == "npc_ermeng" ||
+                   npcKey == "npc_shifeijiao";
+        }
+
+        public bool TrySummonVillageRescue(Vector3 playerPos, string itemId = "")
+        {
+            string resolvedItem = itemId;
+            if (string.IsNullOrEmpty(resolvedItem))
+            {
+                if (_stateStore.Snapshot.GetItemCount("item_liushen_leaf") > 0) resolvedItem = "item_liushen_leaf";
+                else if (_stateStore.Snapshot.GetItemCount("item_village_bone_talisman") > 0) resolvedItem = "item_village_bone_talisman";
+            }
+
+            if (string.IsNullOrEmpty(resolvedItem) || _stateStore.Snapshot.GetItemCount(resolvedItem) <= 0)
+            {
+                _eventBus.Publish(new VillageRescueSummonedEvent
+                {
+                    Succeeded = false,
+                    ItemId = resolvedItem ?? string.Empty,
+                    Message = "沒有可用的石村救場信物（柳神枝葉／石村骨符）！"
+                });
+                return false;
+            }
+
+            // Pick an available Stone Village warrior (prefer ShiLinhu or ShiHao)
+            NpcAgent chosen = null;
+            foreach (var npc in _npcs.Values)
+            {
+                if (npc.IsLiuShen || npc.IsDefeated || npc.IsHostileToPlayer || npc.RecoveryState != NpcRecoveryState.None || npc.RescueRemaining > 0f) continue;
+                if (!IsStoneVillageDefenderKey(npc.NpcKey)) continue;
+                if (npc.NpcKey == "npc_shilinhu" || npc.NpcKey == "npc_shihao")
+                {
+                    chosen = npc;
+                    break;
+                }
+                if (chosen == null) chosen = npc;
+            }
+
+            if (chosen == null)
+            {
+                _eventBus.Publish(new VillageRescueSummonedEvent
+                {
+                    Succeeded = false,
+                    ItemId = resolvedItem,
+                    Message = "石村眾人目前皆在療傷或已出動，暫時無法支援！"
+                });
+                return false;
+            }
+
+            _stateStore.AddItemCount(resolvedItem, -1);
+            chosen.RescueRemaining = RescueDurationSeconds;
+            chosen.NeedsRescueTeleport = true;
+            chosen.RescueTeleportPos = playerPos + new Vector3(2.2f, 0f, 2.2f);
+
+            string displayName = chosen.NpcKey switch
+            {
+                "npc_shilinhu" => "狩獵隊長・石林虎",
+                "npc_shihao" => "少年石昊（小不點）",
+                "npc_shiyunfeng" => "老族長・石雲峰",
+                _ => "石村戰士"
+            };
+
+            _eventBus.Publish(new VillageRescueSummonedEvent
+            {
+                Succeeded = true,
+                ItemId = resolvedItem,
+                RescuerNpcKey = chosen.NpcKey,
+                RescuerDisplayName = displayName,
+                SummonPosition = chosen.RescueTeleportPos,
+                DurationSeconds = RescueDurationSeconds,
+                Message = $"信物碎裂生輝！{displayName}破空而至救場（持續 {RescueDurationSeconds:0} 秒）！"
+            });
+            return true;
+        }
 
         public void Tick(
             Vector3 playerPos,
@@ -171,7 +259,8 @@ namespace ShroudedRuins.Systems
             Action<EntityId, EntityId> triggerAttackOnTarget,
             Action<EntityId, float> healStep = null,
             Func<EntityId, float> getHealth = null,
-            Func<EntityId, float> getMaxHealth = null)
+            Func<EntityId, float> getMaxHealth = null,
+            Action<EntityId, Vector3> teleportStep = null)
         {
             float dt = _clock.CombatDeltaTime;
             if (dt <= 0f) return;
@@ -188,6 +277,26 @@ namespace ShroudedRuins.Systems
                 if (affinity < -40 && !npc.IsLiuShen)
                 {
                     Vector3 myPos = getPosition(npc.Id);
+
+                if (npc.NeedsRescueTeleport)
+                {
+                    npc.NeedsRescueTeleport = false;
+                    teleportStep?.Invoke(npc.Id, npc.RescueTeleportPos);
+                    myPos = npc.RescueTeleportPos;
+                }
+
+                if (npc.RescueRemaining > 0f)
+                {
+                    npc.RescueRemaining = Math.Max(0f, npc.RescueRemaining - dt);
+                    if (npc.RescueRemaining <= 0f)
+                    {
+                        _eventBus.Publish(new VillageRescueEndedEvent
+                        {
+                            RescuerNpcKey = npc.NpcKey,
+                            Summary = "石村援軍救場時限已到，撤回石村防區駐守。"
+                        });
+                    }
+                }
 
                 // Non-lethal normal NPCs at 1 HP retreat back to the village and heal over time
                 if (npc.RecoveryState == NpcRecoveryState.RetreatingToVillage)
@@ -269,6 +378,26 @@ namespace ShroudedRuins.Systems
                 }
 
                 Vector3 myPos = getPosition(npc.Id);
+
+                if (npc.NeedsRescueTeleport)
+                {
+                    npc.NeedsRescueTeleport = false;
+                    teleportStep?.Invoke(npc.Id, npc.RescueTeleportPos);
+                    myPos = npc.RescueTeleportPos;
+                }
+
+                if (npc.RescueRemaining > 0f)
+                {
+                    npc.RescueRemaining = Math.Max(0f, npc.RescueRemaining - dt);
+                    if (npc.RescueRemaining <= 0f)
+                    {
+                        _eventBus.Publish(new VillageRescueEndedEvent
+                        {
+                            RescuerNpcKey = npc.NpcKey,
+                            Summary = "石村援軍救場時限已到，撤回石村防區駐守。"
+                        });
+                    }
+                }
 
                 // Non-lethal normal NPCs at 1 HP retreat back to the village and heal over time
                 if (npc.RecoveryState == NpcRecoveryState.RetreatingToVillage)
@@ -363,11 +492,63 @@ namespace ShroudedRuins.Systems
                     continue;
                 }
 
-                // Village defense assist: if beasts push close to Stone Village, non-hostile NPCs assist player in attacking them
-                if (beastsInAssistRange && affinity >= 0)
+                // Active Rescue Summon: exempt from village leash, fights threats near the player
+                if (npc.RescueRemaining > 0f)
                 {
-                    EntityId villageThreat = FindNearestBeastInRadius(myPos, 55f, beastIds, isAlive, getPosition);
-                    if (!villageThreat.IsValid) villageThreat = villageAlertBeast;
+                    EntityId rescueThreat = FindNearestThreatForAlly(myPos, Math.Max(npc.AggroRadius, 24f), beastIds, isAlive, getPosition);
+                    if (rescueThreat.IsValid)
+                    {
+                        Vector3 threatPos = getPosition(rescueThreat);
+                        float dist = Vector3.Distance(myPos, threatPos);
+                        if (dist <= npc.AttackRange)
+                        {
+                            npc.Timer = npc.AttackInterval;
+                            triggerAttackOnTarget?.Invoke(npc.Id, rescueThreat);
+                        }
+                        else
+                        {
+                            Vector3 dir = threatPos - myPos;
+                            dir.y = 0f;
+                            if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * 1.25f * dt));
+                        }
+                    }
+                    else
+                    {
+                        Vector3 toPlayer = (playerPos + new Vector3(2f, 0f, -2f)) - myPos;
+                        toPlayer.y = 0f;
+                        if (toPlayer.magnitude > 4.5f)
+                        {
+                            moveStep?.Invoke(npc.Id, toPlayer.normalized * (npc.MoveSpeed * dt));
+                        }
+                    }
+                    continue;
+                }
+
+                // Stone Village Defense Leash: normal village NPCs stay inside VillageDefenseLeashRadius unless
+                // there is an in-village threat, ActiveAssault, or explicit quest authorization.
+                bool isVillageDefender = IsStoneVillageDefenderKey(npc.NpcKey);
+                bool authorizedToDeploy = !isVillageDefender
+                                          || beastsInAssistRange
+                                          || _conspiracyPhase == WorldEventPhase.ActiveAssault
+                                          || IsQuestDefenseAuthorized;
+
+                if (isVillageDefender && !authorizedToDeploy)
+                {
+                    Vector2 offsetXZ = new Vector2(myPos.x - _villageCenter.x, myPos.z - _villageCenter.z);
+                    if (offsetXZ.magnitude > VillageDefenseLeashRadius)
+                    {
+                        Vector3 toHome = _villageCenter - myPos;
+                        toHome.y = 0f;
+                        if (toHome.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, toHome.normalized * (npc.MoveSpeed * dt));
+                        continue;
+                    }
+                }
+
+                // Village defense assist: if beasts push close to Stone Village or ActiveAssault is underway, non-hostile NPCs defend
+                if ((beastsInAssistRange || (_conspiracyPhase == WorldEventPhase.ActiveAssault && isVillageDefender)) && affinity >= 0)
+                {
+                    EntityId villageThreat = FindNearestThreatForAlly(_villageCenter, Math.Max(_villageDefenseAssistRadius, VillageDefenseLeashRadius + 18f), beastIds, isAlive, getPosition);
+                    if (!villageThreat.IsValid && beastsInAssistRange) villageThreat = villageAlertBeast;
                     if (villageThreat.IsValid)
                     {
                         Vector3 threatPos = getPosition(villageThreat);
@@ -381,32 +562,55 @@ namespace ShroudedRuins.Systems
                         {
                             Vector3 dir = (threatPos - myPos);
                             dir.y = 0f;
-                            if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
+                            if (dir.sqrMagnitude > 0.001f)
+                            {
+                                Vector3 step = dir.normalized * (npc.MoveSpeed * dt);
+                                if (isVillageDefender && _conspiracyPhase != WorldEventPhase.ActiveAssault && !IsQuestDefenseAuthorized)
+                                {
+                                    step = ClampStepInsideVillage(myPos, step, _villageCenter, VillageDefenseLeashRadius);
+                                }
+                                if (step.sqrMagnitude > 0.000001f) moveStep?.Invoke(npc.Id, step);
+                            }
                         }
                         continue;
                     }
                 }
 
-                // Friendly NPC (affinity >= 60) defends player against Beasts or Hostile NPCs in range
+                // Friendly NPC (affinity >= 60): non-village NPCs help anywhere; village NPCs only help inside village leash unless authorized
                 if (affinity >= 60)
                 {
                     EntityId threat = FindNearestThreatForAlly(myPos, npc.AggroRadius, beastIds, isAlive, getPosition);
                     if (threat.IsValid)
                     {
                         Vector3 threatPos = getPosition(threat);
-                        float dist = Vector3.Distance(myPos, threatPos);
-                        if (dist <= npc.AttackRange)
+                        bool threatInsideVillage = Vector2.Distance(
+                            new Vector2(threatPos.x, threatPos.z),
+                            new Vector2(_villageCenter.x, _villageCenter.z)) <= VillageDefenseLeashRadius;
+
+                        if (!isVillageDefender || authorizedToDeploy || threatInsideVillage)
                         {
-                            npc.Timer = npc.AttackInterval;
-                            triggerAttackOnTarget?.Invoke(npc.Id, threat);
+                            float dist = Vector3.Distance(myPos, threatPos);
+                            if (dist <= npc.AttackRange)
+                            {
+                                npc.Timer = npc.AttackInterval;
+                                triggerAttackOnTarget?.Invoke(npc.Id, threat);
+                            }
+                            else
+                            {
+                                Vector3 dir = (threatPos - myPos);
+                                dir.y = 0f;
+                                if (dir.sqrMagnitude > 0.001f)
+                                {
+                                    Vector3 step = dir.normalized * (npc.MoveSpeed * dt);
+                                    if (isVillageDefender && !authorizedToDeploy)
+                                    {
+                                        step = ClampStepInsideVillage(myPos, step, _villageCenter, VillageDefenseLeashRadius);
+                                    }
+                                    if (step.sqrMagnitude > 0.000001f) moveStep?.Invoke(npc.Id, step);
+                                }
+                            }
+                            continue;
                         }
-                        else
-                        {
-                            Vector3 dir = (threatPos - myPos);
-                            dir.y = 0f;
-                            if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
-                        }
-                        continue;
                     }
                 }
 
@@ -444,6 +648,20 @@ namespace ShroudedRuins.Systems
                     }
                 }
             }
+        }
+
+        private static Vector3 ClampStepInsideVillage(Vector3 myPos, Vector3 step, Vector3 center, float radius)
+        {
+            if (radius <= 0f) return step;
+            Vector2 nextXZ = new Vector2(myPos.x + step.x - center.x, myPos.z + step.z - center.z);
+            float dist = nextXZ.magnitude;
+            if (dist > radius)
+            {
+                Vector2 dir = dist > 0.001f ? nextXZ / dist : Vector2.zero;
+                Vector2 clampedXZ = new Vector2(center.x, center.z) + dir * radius;
+                return new Vector3(clampedXZ.x - myPos.x, step.y, clampedXZ.y - myPos.z);
+            }
+            return step;
         }
 
         private EntityId FindNearestHostileIntruderInRadius(Vector3 center, float radius, IReadOnlyList<EntityId> beasts, Func<EntityId, bool> isAlive, Func<EntityId, Vector3> getPos)

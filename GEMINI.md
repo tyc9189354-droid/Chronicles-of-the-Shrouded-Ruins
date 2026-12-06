@@ -56,6 +56,42 @@
 ### 6. 高互動因果
 - 在 3D 探索中實景遭遇少年石昊、葉凡、楚風或生命禁區存在，抉擇寫入因果錄，動態影響 NPC 敵友態度、交易、切磋或追殺事件。
 
+### 7. 實體雙型小型 AI 模型規範（Entity Dual-AI Model Spec）
+- **雙軌強制掛載原則**：每當世界中生成或出現任何新的 **NPC** 或 **野獸（Beast）** 實體時，必須依其身分分類配置對應的「小型專用 AI 模型」，**禁止出現無 AI 的靜態木樁，亦禁止 NPC 與野獸混用同一套 AI 模型**：
+  1. **NPC 小型 AI 模型（人族／修士社交與陣營決策型，對應 `NpcFactionAiSystem`）**：
+     - 專責處理 NPC 的日常漫遊、護域／護村防禦、對玩家的好感度（Affinity）判定、切磋／敵對轉換、集結支援（Rally）及因果互動前導狀態。
+  2. **野獸小型 AI 模型（荒野／凶獸生態與戰鬥型，對應 `EnemyAiSystem`）**：
+     - 專責處理野獸／太古凶獸的領地遊蕩（Wander）、仇恨索敵（Aggro）、追擊（Chase）、攻擊冷卻（AttackCooldown）與受擊硬直中斷（Staggered）。
+- **純淨隔離與可擴充性**：兩類小型 AI 模型皆須實作於 `ShroudedRuins.Systems`（純 C#、無 `MonoBehaviour`），透過 `EntityId` 綁定實體並經由 `EventBus` 與 `CombatLoopController` 驅動；未來若擴充行為樹、Utility AI 或輕量級本地端推論模型，仍須嚴格維持 **NPC 模型** 與 **野獸模型** 雙軌分離。
+
+### 8. 陣營生態、善惡傾向與合謀摧毀預兆事件規範
+- **雙向多元立場（非二元對立）**：
+  - **高靈智凶獸友善比例**：具高靈智的太古遺種／凶獸中，須配置一定比例對人類抱持**友善**態度（可和平共處、交易物資或協助抵禦敵對勢力），而非全部預設為無腦紅名怪。
+  - **惡意 NPC 比例**：人族／修士 NPC 中亦須配置一定比例對人類（含玩家與聚落）抱持**惡意**的個體或派系（如邪修、叛徒、禁區走狗或劫掠者）。
+- **NPC 與野獸合謀摧毀事件**：
+  - 惡意 NPC 與野生／敵對凶獸之間有機率達成**合作結盟**，共同策劃並發起對村落、據點或關鍵區域的**摧毀行動**（由 `NpcFactionAiSystem` 與 `EnemyAiSystem` 各自透過 `EventBus` 協同響應，維持同層不直接互 call）。
+- **事件預兆與特定人士抵禦任務**：
+  - 任何合謀摧毀事件在正式進攻前**必須先產生可感知的預兆**（如特定區域凶獸異常集結、惡意 NPC 密會／異常動向、警戒示警或天象異動）。
+  - 預兆觸發後，須由**特定人士**（如村落祭靈、守域長老、鎮守者或關鍵因果 NPC）向玩家**發布抵禦任務**，玩家可於預兆期提前瓦解或於進攻期實際守衛據點，結果寫入因果錄與世界狀態。
+
+### 9. 世界事件連動與因果黑板設計準則（World Event Interconnectivity Spec）
+- **黑板解耦原則（不直接互 call）**：全世界的各類動態事件（合謀襲擊、商旅奇遇、獸潮、禁區異動等）之間**嚴禁直接互相引用或硬編碼連鎖呼叫**，一律透過共用的「世界狀態黑板（`GameStateStore` 宏觀指標與因果旗標）」間接連動，維持線性擴充性。
+- **讀寫分離機制**：
+  - **觸發前（讀取）**：由事件排程／導演層透過 `ConditionEvaluator` 讀取世界指標（如區域繁榮度、邪修活躍度、高靈智凶獸信任度、禁區躁動值）決定事件解鎖條件與發生權重。
+  - **結束後（寫入）**：事件結算後僅負責更新 `GameStateStore` 的世界狀態並透過 `EventBus` 廣播變化，供後續其他事件自然響應。
+- **防失控煞車規範**：
+  - **禁止單幀同步連環觸發**：事件結果只改寫未來事件的權重與前置條件，避免連鎖蝴蝶效應一次破壞世界或任務節奏。
+  - **宏觀有感優先**：僅追蹤玩家可感知的關鍵指標（約 10～20 項核心區域／陣營指標與關鍵因果旗標），不追蹤無意義的微觀背景雜訊。
+  - **局部模擬與確定性狀態機**：個體 AI（`NpcFactionAiSystem`、`EnemyAiSystem`）保持輕量確定性狀態機並只模擬玩家周邊活動半徑；宏觀調度交由事件層統一發牌，確保可測試性與執行效能。
+
+### 10. 石村 NPC 防區駐守與必要時協防規範（Village Defense Leash & Rescue Spec）
+- **平時駐守防區（嚴格邊界 Leash）**：石村友善／中立 NPC（`npc_shiyunfeng`、`npc_shilinhu`、`npc_shihao`、`npc_ermeng`、`npc_shifeijiao` 等）平時**僅駐守於石村防區邊界內**（`VillageDefenseLeashRadius`），玩家在野外自由歷練或戰鬥時**不主動出村出現或跨區追敵**，保持大荒歷練的孤立求生與壓迫感。
+- **僅於必要條件出動協防**：石村 NPC 僅在以下四類明確條件成立時，方得出手或短暫越界協助對抗凶獸與惡意 NPC：
+  1. **入村威脅**：敵對凶獸或惡意 NPC 闖入石村警戒／防禦半徑（`VillageDefenseAssistRadius` / 柳神結界）。
+  2. **合謀攻村**：`ConspiracyAssaultStartedEvent` 觸發正式攻村階段（`WorldEventPhase.ActiveAssault`），石村守備陣容依防線迎敵。
+  3. **任務必要**：經由明確護村或出征任務旗標授權協防。
+  4. **野外信物召喚救場**：玩家於野外危急時消耗救場信物道具（如「柳神枝葉」`item_liushen_leaf`、「石村骨符」`item_village_bone_talisman`），觸發一次性石村援軍救場（限時協助擊退附近凶獸與惡意 NPC，時限結束或脫戰後自動撤回石村防區）。
+
 ---
 
 ## 二、 Unity 防耦合五層架構（`.asmdef` 編譯期隔離）
@@ -102,7 +138,7 @@
    - `CultivationSystem`：三法修煉、破境模式結算、道基純度/雜質與輪迴法門掌握度。
    - `ProficiencySystem`：追蹤招式熟練度並發布升級事件。
    - `ActionCombatSystem`：即時狀態機（`Idle` / `Charging` / `Windup` / `Active` / `Recovery` / `Staggered`），含輸入緩衝與後搖閃避取消窗口；處理無 I-Frames / 無霸體的 `DirectHit` 打斷與 `PeriodicField` DOT 分流、對**所有攻擊**依 `HitReport` 回報的「命中點與 Hitbox 中心距離比例」計算中心距離衰減傷害，以及 3D 場域陣紋領域效果。
-   - `EnemyAiSystem`：即時怪物與至尊行為狀態機（索敵、前搖預警、受擊硬直中斷）。
+   - `EnemyAiSystem` & `NpcFactionAiSystem`：貫徹「實體雙型小型 AI 模型規範」——`EnemyAiSystem` 負責野獸與敵對凶獸的遊蕩、索敵、追擊與受擊硬直；`NpcFactionAiSystem` 負責 NPC 的陣營好感、護域防禦、集結支援與切磋／敵對判定。
    - `TribulationSystem`：生成 3D 渡劫落雷座標序列、波次間隔與傷害。
    - `SamsaraSystem`：監聽死亡事件，判定輪迴法門是否 100% 修成，寫入 `SamsaraPending` 並執行轉世繼承過濾與封印標記／解除，同時發布 `OnSamsaraReset` 清理舊世殘留。
    - `KarmaSystem` & `WorldMapSystem`：因果錄、原著 NPC 好感與星圖節點連通控制。

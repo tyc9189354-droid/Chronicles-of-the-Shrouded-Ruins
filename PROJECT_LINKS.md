@@ -89,6 +89,9 @@
 | `ConspiracyAssaultStartedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/WorldEventDirectorSystem.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `View/HudController.cs` |
 | `ConspiracyResolvedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/WorldEventDirectorSystem.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `View/HudController.cs` |
 | `FriendlyBeastInteractionEvent` | `Core/WorldEcologyContracts.cs` | `Systems/EnemyAiSystem.cs` | `View/HudController.cs` |
+| `UiUseRescueTalismanRequestEvent` | `Core/WorldEcologyContracts.cs` | `View/HudController.cs` | `Engine/CombatLoopController.cs` |
+| `VillageRescueSummonedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/NpcFactionAiSystem.cs` | `View/HudController.cs` |
+| `VillageRescueEndedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/NpcFactionAiSystem.cs` | `View/HudController.cs` |
 
 ---
 
@@ -134,7 +137,7 @@
 | `Core/P3Contracts.cs` | `CultivationBreakthroughEvent`, `TribulationStartedEvent`, `TribulationLightningTelegraphEvent`, `TribulationCompletedEvent`, `SoulDissipatedEvent`, `OnSamsaraResetEvent`, `TechniqueUnsealedEvent`, `Meditation*Event`, `FlightRejectedEvent`, `CombatCultivationGainedEvent`, `ActorRealmChangedEvent`, `CultivationManualUnlockedEvent` | `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/*`, `Engine/*`, `View/*`, `Tests/*` |
 | `Core/P4Contracts.cs` | `KarmaChoiceAppliedEvent`, `WorldNodeTravelRequestedEvent`, `Ui*RequestEvent`, `KarmaDialogueOpenedEvent`, `GameLoadedEvent`, `GameSavedEvent`, `AchievementUnlockedEvent`, `TradeCompletedEvent`, `WeaponEquippedEvent` | `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/*`, `Engine/*`, `View/CharacterAnimatorBridge.cs`, `View/HudController.cs` |
 | `Core/RiverOfTimeContracts.cs` | `EnterRiverOfTimeRequestEvent`, `CompleteRiverCrossingRequestEvent`, `RiverOfTimeStateChangedEvent`, `RiverOfTimeRejectedEvent`, `RiverOfTimeKarmaAlteredEvent`, `RiverOfTimeBacklashEvent` | `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/AchievementSystem.cs`, `Systems/RiverOfTimeSystem.cs`, `Engine/WorldSceneStreamer.cs`, `View/HudController.cs`, `Tests/EditMode/RiverOfTimeTests.cs` |
-| `Core/WorldEcologyContracts.cs` | `WorldMetricChangedEvent`, `ConspiracyOmenTriggeredEvent`, `DefenseQuestIssuedEvent`, `ConspiracyAssaultStartedEvent`, `ConspiracyResolvedEvent`, `UiAcceptDefenseQuestRequestEvent`, `FriendlyBeastInteractionEvent` | `Core/EntityId.cs`, `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `Systems/WorldEventDirectorSystem.cs`, `View/HudController.cs`, `Tests/EditMode/WorldEcologyAndConspiracyTests.cs` |
+| `Core/WorldEcologyContracts.cs` | `WorldMetricChangedEvent`, `ConspiracyOmenTriggeredEvent`, `DefenseQuestIssuedEvent`, `ConspiracyAssaultStartedEvent`, `ConspiracyResolvedEvent`, `UiAcceptDefenseQuestRequestEvent`, `FriendlyBeastInteractionEvent`, `UiUseRescueTalismanRequestEvent`, `VillageRescueSummonedEvent`, `VillageRescueEndedEvent` | `Core/EntityId.cs`, `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `Systems/WorldEventDirectorSystem.cs`, `Engine/CombatLoopController.cs`, `View/HudController.cs`, `Tests/EditMode/WorldEcologyAndConspiracyTests.cs`, `Tests/EditMode/NpcFactionAiTests.cs` |
 
 ### 3. L3 Systems（`ShroudedRuins.Systems`）
 

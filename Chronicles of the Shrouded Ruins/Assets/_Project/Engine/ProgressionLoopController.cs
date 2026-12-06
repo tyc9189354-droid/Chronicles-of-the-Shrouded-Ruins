@@ -300,6 +300,15 @@ namespace ShroudedRuins.Engine
                     Message = $"交易成功！習得 {offer.DisplayName}（消耗 {offer.CostSpiritStones} 靈石）。"
                 });
             }
+            else if (offer.Category == TradeItemCategory.RescueTalisman)
+            {
+                ctx.StateStore.AddItemCount(offer.OfferId, 1);
+                ctx.Bus.Publish(new TradeCompletedEvent
+                {
+                    Succeeded = true,
+                    Message = $"交易成功！獲得救場信物「{offer.DisplayName}」（按 G 鍵可於野外危急時召喚石村援軍）。"
+                });
+            }
             else
             {
                 ctx.StateStore.AddItemCount(offer.OfferId, 1);

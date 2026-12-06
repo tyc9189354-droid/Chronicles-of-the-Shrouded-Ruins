@@ -64,6 +64,8 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Subscribe<OnSamsaraResetEvent>(OnSamsaraReset);
             ctx.Bus.Subscribe<UiRestartRunRequestEvent>(OnUiRestartRun);
             ctx.Bus.Subscribe<KarmaChoiceAppliedEvent>(OnKarmaChoiceApplied);
+            ctx.Bus.Subscribe<UiUseRescueTalismanRequestEvent>(OnUiUseRescueTalisman);
+            ctx.Bus.Subscribe<UiAcceptDefenseQuestRequestEvent>(OnUiAcceptDefenseQuest);
 
             RegisterSceneActors();
         }
@@ -80,6 +82,8 @@ namespace ShroudedRuins.Engine
                 ctx.Bus.Unsubscribe<OnSamsaraResetEvent>(OnSamsaraReset);
                 ctx.Bus.Unsubscribe<UiRestartRunRequestEvent>(OnUiRestartRun);
                 ctx.Bus.Unsubscribe<KarmaChoiceAppliedEvent>(OnKarmaChoiceApplied);
+                ctx.Bus.Unsubscribe<UiUseRescueTalismanRequestEvent>(OnUiUseRescueTalisman);
+                ctx.Bus.Unsubscribe<UiAcceptDefenseQuestRequestEvent>(OnUiAcceptDefenseQuest);
             }
             _proficiencySystem?.Dispose();
             _enemyAiSystem?.Dispose();
@@ -196,7 +200,15 @@ namespace ShroudedRuins.Engine
                     },
                     healStep: (id, amount) => _combatSystem.HealActor(id, amount),
                     getHealth: id => _combatSystem.GetHealth(id),
-                    getMaxHealth: id => _combatSystem.GetMaxHealth(id));
+                    getMaxHealth: id => _combatSystem.GetMaxHealth(id),
+                    teleportStep: (id, pos) =>
+                    {
+                        if (_actorTransforms.TryGetValue(id, out var t) && t != null)
+                        {
+                            t.position = pos;
+                            SnapTransformToTerrain(t, isBeastCenterPivot: false);
+                        }
+                    });
             }
 
             UpdateHitFlashes();
@@ -408,6 +420,11 @@ namespace ShroudedRuins.Engine
                         attackPower: ModifierPipeline.ComputeRealmAttackPower(0));
                     _enemyAiSystem.SetPlayerId(actor.Id);
                     _npcFactionAi.SetPlayerId(actor.Id);
+                    if (ctx != null && !ctx.StateStore.Snapshot.HasKarmaFlag("starter_rescue_leaf_granted"))
+                    {
+                        ctx.StateStore.AddItemCount(NpcTradeCatalog.LiuShenLeafItemId, 1);
+                        ctx.StateStore.AddKarmaFlag("starter_rescue_leaf_granted");
+                    }
                 }
                 else if (actor.Role == ActorRole.Npc || actor.Role == ActorRole.LiuShen)
                 {
@@ -569,6 +586,20 @@ namespace ShroudedRuins.Engine
             if (!string.IsNullOrEmpty(evt.GrantedFlag) && evt.GrantedFlag.StartsWith("spar_"))
             {
                 _npcFactionAi?.StartSparring(evt.NpcId, 15f);
+            }
+        }
+
+        private void OnUiUseRescueTalisman(UiUseRescueTalismanRequestEvent evt)
+        {
+            if (_playerActor == null || _npcFactionAi == null) return;
+            _npcFactionAi.TrySummonVillageRescue(_playerActor.transform.position, evt.ItemId);
+        }
+
+        private void OnUiAcceptDefenseQuest(UiAcceptDefenseQuestRequestEvent evt)
+        {
+            if (_npcFactionAi != null)
+            {
+                _npcFactionAi.IsQuestDefenseAuthorized = true;
             }
         }
 

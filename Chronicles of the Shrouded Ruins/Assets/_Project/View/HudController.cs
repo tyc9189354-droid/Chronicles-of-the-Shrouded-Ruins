@@ -124,6 +124,8 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssaultStarted);
                 ctx.Bus.Subscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
                 ctx.Bus.Subscribe<FriendlyBeastInteractionEvent>(OnFriendlyBeastInteraction);
+                ctx.Bus.Subscribe<VillageRescueSummonedEvent>(OnVillageRescueSummoned);
+                ctx.Bus.Subscribe<VillageRescueEndedEvent>(OnVillageRescueEnded);
             }
         }
 
@@ -158,6 +160,8 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssaultStarted);
             ctx.Bus.Unsubscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
             ctx.Bus.Unsubscribe<FriendlyBeastInteractionEvent>(OnFriendlyBeastInteraction);
+            ctx.Bus.Unsubscribe<VillageRescueSummonedEvent>(OnVillageRescueSummoned);
+            ctx.Bus.Unsubscribe<VillageRescueEndedEvent>(OnVillageRescueEnded);
         }
 
         private void Update()
@@ -180,6 +184,12 @@ namespace ShroudedRuins.View
             {
                 _starMapPanel.SetActive(!_starMapPanel.activeSelf);
                 UpdateCursorForPanels();
+            }
+
+            if (Keyboard.current != null && Keyboard.current.gKey.wasPressedThisFrame
+                && (_pauseMenuPanel == null || !_pauseMenuPanel.activeSelf))
+            {
+                GameRuntimeContext.Instance?.Bus.Publish(new UiUseRescueTalismanRequestEvent());
             }
 
             _wasCursorLocked = Cursor.lockState == CursorLockMode.Locked;
@@ -452,6 +462,22 @@ namespace ShroudedRuins.View
             if (_combatFeedText == null) return;
             _combatFeedText.color = JadeGreen;
             _combatFeedText.text = $"【靈獸結緣】{evt.Message}";
+            _feedTimer = 3.5f;
+        }
+
+        private void OnVillageRescueSummoned(VillageRescueSummonedEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = evt.Succeeded ? BronzeGold : CinnabarRed;
+            _combatFeedText.text = $"【石村信物】{evt.Message}";
+            _feedTimer = 4.0f;
+        }
+
+        private void OnVillageRescueEnded(VillageRescueEndedEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = InkPaper;
+            _combatFeedText.text = $"【援軍撤離】{evt.Summary}";
             _feedTimer = 3.5f;
         }
 
