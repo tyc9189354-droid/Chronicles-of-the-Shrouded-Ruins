@@ -57,7 +57,8 @@ namespace ShroudedRuins.Engine
             var ctx = GameRuntimeContext.Instance;
             if (ctx != null)
             {
-                ctx.StateStore.AddItemCount(manualItemId, 1);
+                int currentCount = ctx.StateStore.Snapshot.GetItemCount(manualItemId);
+                ctx.StateStore.SetItemCount(manualItemId, currentCount + 1);
                 ctx.StateStore.UnlockCultivationPath(unlockPath);
                 ctx.Bus.Publish(new CultivationManualUnlockedEvent
                 {
