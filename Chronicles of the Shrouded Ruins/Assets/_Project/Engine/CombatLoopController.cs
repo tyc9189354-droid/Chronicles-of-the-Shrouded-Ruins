@@ -21,6 +21,7 @@ namespace ShroudedRuins.Engine
         private ProficiencySystem _proficiencySystem;
         private EnemyAiSystem _enemyAiSystem;
         private NpcFactionAiSystem _npcFactionAi;
+        private WorldEventDirectorSystem _worldEventDirector;
 
         private EntityActorTag _playerActor;
         private CharacterMotor _playerMotor;
@@ -53,6 +54,7 @@ namespace ShroudedRuins.Engine
             _proficiencySystem = new ProficiencySystem(ctx.StateStore, ctx.Bus, usesPerLevel: 3);
             _enemyAiSystem = new EnemyAiSystem(ctx.Clock, ctx.Bus, ctx.StateStore);
             _npcFactionAi = new NpcFactionAiSystem(ctx.Clock, ctx.Bus, ctx.StateStore);
+            _worldEventDirector = new WorldEventDirectorSystem(ctx.Clock, ctx.Bus, ctx.StateStore);
             _sharedCultivationPath = CultivationPathCatalog.CreateRuntimePath(CultivationPathType.LuanGu);
 
             ctx.Bus.Subscribe<AttackExecutionRequestedEvent>(OnAttackExecutionRequested);
@@ -82,6 +84,7 @@ namespace ShroudedRuins.Engine
             _proficiencySystem?.Dispose();
             _enemyAiSystem?.Dispose();
             _npcFactionAi?.Dispose();
+            _worldEventDirector?.Dispose();
         }
 
         private void Update()
@@ -89,6 +92,9 @@ namespace ShroudedRuins.Engine
             if (_combatSystem == null) return;
 
             _combatSystem.Tick();
+            _worldEventDirector?.Tick(
+                hasAvailableConspirators: () => HasAliveConspiracyCandidates(),
+                onOmenSpawnConspirators: (stagingPos, targetPos) => DesignateConspiracyParticipants());
 
             if (_playerActor != null && _enemyAiSystem != null)
             {
@@ -100,6 +106,10 @@ namespace ShroudedRuins.Engine
                         if (_actorTransforms.TryGetValue(id, out var t))
                         {
                             t.position += step;
+                            if (Mathf.Abs(step.y) < 0.001f)
+                            {
+                                SnapTransformToTerrain(t, isBeastCenterPivot: true);
+                            }
                             if (step.sqrMagnitude > 0.0001f)
                             {
                                 t.rotation = Quaternion.LookRotation(step.normalized, Vector3.up);
@@ -129,7 +139,9 @@ namespace ShroudedRuins.Engine
                             dir.y = 0f;
                             if (dir.sqrMagnitude > 0.001f) t.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
                         }
-                    });
+                    },
+                    villageNoEntryCenter: (GameRuntimeContext.Instance == null || GameRuntimeContext.Instance.StateStore.Snapshot.CurrentEra == EraRealm.DaHuang) ? Vector3.zero : (Vector3?)null,
+                    villageNoEntryRadius: 32f);
             }
 
             TickNpcAndBeastCultivation();
@@ -146,6 +158,10 @@ namespace ShroudedRuins.Engine
                         if (_actorTransforms.TryGetValue(id, out var t) && t.gameObject.activeInHierarchy)
                         {
                             t.position += step;
+                            if (Mathf.Abs(step.y) < 0.001f)
+                            {
+                                SnapTransformToTerrain(t, isBeastCenterPivot: false);
+                            }
                             if (step.sqrMagnitude > 0.0001f) t.rotation = Quaternion.LookRotation(step.normalized, Vector3.up);
                         }
                     },
@@ -204,6 +220,16 @@ namespace ShroudedRuins.Engine
             _combatSystem.TryPlaceFormation(_playerActor.Id, formationTechnique, targetPos, realmTier: GetPlayerHighestRealm(), masteryLevel: mastery);
         }
 
+        private static void SnapTransformToTerrain(Transform t, bool isBeastCenterPivot)
+        {
+            Terrain terrain = Terrain.activeTerrain;
+            if (terrain == null || t == null) return;
+            Vector3 p = t.position;
+            float groundY = terrain.SampleHeight(p) + terrain.transform.position.y;
+            p.y = isBeastCenterPivot ? groundY + 0.95f * t.localScale.y : groundY;
+            t.position = p;
+        }
+
         private int GetPlayerHighestRealm()
         {
             var ctx = GameRuntimeContext.Instance;
@@ -242,9 +268,11 @@ namespace ShroudedRuins.Engine
             _actorCultivationExp[beastActor.Id] = 0f;
 
             string affKey = $"beast_{beastActor.Id.Value}";
+            bool isFriendlyHighIq = beastActor.IntelligenceTier == BeastIntelligenceTier.HighIntelligence
+                                    && beastActor.Disposition == DispositionAlignment.Friendly;
             if (ctx != null)
             {
-                int initialAff = Random.value < 0.25f ? 0 : -20;
+                int initialAff = isFriendlyHighIq ? 60 : -20;
                 ctx.StateStore.SetNpcAffinity(affKey, initialAff);
                 ctx.StateStore.SetPairAffinity(beastActor.Id, _playerActor != null ? _playerActor.Id : EntityId.Invalid, initialAff);
                 InitializePairAffinitiesForNewActor(beastActor);
@@ -257,7 +285,66 @@ namespace ShroudedRuins.Engine
                 defense: ModifierPipeline.ComputeRealmDefense(realm),
                 realmLevel: realm,
                 attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
-            _enemyAiSystem.RegisterEnemy(beastActor.Id, aggroRadius: 15f, attackRange: 2.4f, moveSpeed: 3.6f, attackInterval: 2.1f, affinityKey: affKey);
+            _enemyAiSystem.RegisterEnemy(
+                beastActor.Id,
+                aggroRadius: 15f,
+                attackRange: 2.4f,
+                moveSpeed: 3.6f,
+                attackInterval: 2.1f,
+                affinityKey: affKey,
+                intelligenceTier: beastActor.IntelligenceTier,
+                disposition: beastActor.Disposition);
+        }
+
+        public void RegisterDynamicNpc(EntityActorTag npcActor)
+        {
+            if (npcActor == null || _combatSystem == null || _npcFactionAi == null) return;
+            var ctx = GameRuntimeContext.Instance;
+            if (!npcActor.Id.IsValid && ctx != null) npcActor.AssignEntityId(ctx.AllocateEntityId());
+            if (!npcActor.Id.IsValid) return;
+
+            _actorTransforms[npcActor.Id] = npcActor.transform;
+            _actorTags[npcActor.Id] = npcActor;
+            var driver = npcActor.GetComponent<HitboxDriver>();
+            if (driver != null) _hitboxDrivers[npcActor.Id] = driver;
+
+            var renderer = npcActor.GetComponentInChildren<Renderer>();
+            if (renderer != null) _actorRenderers[npcActor.Id] = renderer;
+
+            _npcIds.Add(npcActor.Id);
+            _allCombatActorIds.Add(npcActor.Id);
+            int realm = Mathf.Max(1, npcActor.RealmLevel);
+            float npcHp = 180f + realm * 55f;
+            _actorRealms[npcActor.Id] = realm;
+            _actorMaxHealth[npcActor.Id] = npcHp;
+            _actorCultivationExp[npcActor.Id] = 0f;
+
+            if (ctx != null)
+            {
+                if (npcActor.Disposition == DispositionAlignment.Malicious && !string.IsNullOrEmpty(npcActor.NpcKey))
+                {
+                    ctx.StateStore.SetNpcAffinity(npcActor.NpcKey, -55);
+                }
+                InitializePairAffinitiesForNewActor(npcActor);
+            }
+
+            _combatSystem.RegisterActor(
+                npcActor.Id,
+                maxHealth: npcHp,
+                maxQi: 100f + realm * 20f,
+                defense: ModifierPipeline.ComputeRealmDefense(realm),
+                realmLevel: realm,
+                attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
+            _npcFactionAi.RegisterNpc(
+                npcActor.Id,
+                npcActor.NpcKey,
+                isLiuShen: false,
+                disposition: npcActor.Disposition);
+        }
+
+        public bool TryInteractWithFriendlyBeast(EntityId beastId, string beastName)
+        {
+            return _enemyAiSystem != null && _enemyAiSystem.InteractWithFriendlyBeast(beastId, beastName);
         }
 
         public void UnregisterDynamicBeast(EntityId id)
@@ -339,9 +426,10 @@ namespace ShroudedRuins.Engine
                     if (isLiuShen)
                     {
                         _npcFactionAi.SetLiuShenBarrier(actor.transform.position, 30f);
+                        _npcFactionAi.SetVillageDefenseZones(Vector3.zero, new Vector3(0f, 0f, 28f), alertGatherRadius: 68f, defenseAssistRadius: 50f);
                         EnsureBarrierRingTransparent(actor.transform);
                     }
-                    _npcFactionAi.RegisterNpc(actor.Id, actor.NpcKey, isLiuShen);
+                    _npcFactionAi.RegisterNpc(actor.Id, actor.NpcKey, isLiuShen, disposition: actor.Disposition);
                 }
                 else
                 {
@@ -353,7 +441,9 @@ namespace ShroudedRuins.Engine
                     _actorMaxHealth[actor.Id] = enemyHp;
                     _actorCultivationExp[actor.Id] = 0f;
                     string affKey = $"beast_{actor.Id.Value}";
-                    ctx?.StateStore.SetNpcAffinity(affKey, -20);
+                    bool isFriendlyHighIq = actor.IntelligenceTier == BeastIntelligenceTier.HighIntelligence
+                                            && actor.Disposition == DispositionAlignment.Friendly;
+                    ctx?.StateStore.SetNpcAffinity(affKey, isFriendlyHighIq ? 60 : -20);
                     _combatSystem.RegisterActor(
                         actor.Id,
                         maxHealth: enemyHp,
@@ -361,7 +451,15 @@ namespace ShroudedRuins.Engine
                         defense: ModifierPipeline.ComputeRealmDefense(realm),
                         realmLevel: realm,
                         attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
-                    _enemyAiSystem.RegisterEnemy(actor.Id, aggroRadius: 14f, attackRange: 2.3f, moveSpeed: 3.5f, attackInterval: 2.2f, affinityKey: affKey);
+                    _enemyAiSystem.RegisterEnemy(
+                        actor.Id,
+                        aggroRadius: 14f,
+                        attackRange: 2.3f,
+                        moveSpeed: 3.5f,
+                        attackInterval: 2.2f,
+                        affinityKey: affKey,
+                        intelligenceTier: actor.IntelligenceTier,
+                        disposition: actor.Disposition);
                 }
             }
 
@@ -376,31 +474,87 @@ namespace ShroudedRuins.Engine
             var ctx = GameRuntimeContext.Instance;
             if (ctx == null || actor == null || actor.Role == ActorRole.Player) return;
 
+            bool actorFriendlyBeast = actor.Role == ActorRole.Beast
+                                      && actor.IntelligenceTier == BeastIntelligenceTier.HighIntelligence
+                                      && actor.Disposition == DispositionAlignment.Friendly;
+            bool actorMaliciousNpc = (actor.Role == ActorRole.Npc) && actor.Disposition == DispositionAlignment.Malicious;
+
             foreach (var other in _actorTags.Values)
             {
                 if (other == null || other.Id == actor.Id || other.Role == ActorRole.Player) continue;
 
+                bool otherFriendlyBeast = other.Role == ActorRole.Beast
+                                          && other.IntelligenceTier == BeastIntelligenceTier.HighIntelligence
+                                          && other.Disposition == DispositionAlignment.Friendly;
+                bool otherMaliciousNpc = (other.Role == ActorRole.Npc) && other.Disposition == DispositionAlignment.Malicious;
+
+                int pairAff;
                 if (actor.Role == ActorRole.Beast && other.Role == ActorRole.Beast)
                 {
-                    // Same beast species = pack (+40), different species = rival (-20) or neutral (0)
-                    int aff = (!string.IsNullOrEmpty(actor.DisplayName) && actor.DisplayName == other.DisplayName)
-                        ? 40
-                        : (Random.value < 0.4f ? -20 : 0);
-                    ctx.StateStore.SetPairAffinity(actor.Id, other.Id, aff);
-                    ctx.StateStore.SetPairAffinity(other.Id, actor.Id, aff);
+                    // Friendly high-IQ beasts oppose malicious feral beasts; feral beasts stick together (+50)
+                    pairAff = (actorFriendlyBeast != otherFriendlyBeast) ? -40 : 50;
                 }
                 else if ((actor.Role == ActorRole.Npc || actor.Role == ActorRole.LiuShen)
                       && (other.Role == ActorRole.Npc || other.Role == ActorRole.LiuShen))
                 {
-                    // Villagers & NPCs start friendly with each other (+75)
-                    ctx.StateStore.SetPairAffinity(actor.Id, other.Id, 75);
-                    ctx.StateStore.SetPairAffinity(other.Id, actor.Id, 75);
+                    // Malicious NPCs are hostile to good/neutral villagers (-60), friendly to other malicious NPCs (+50)
+                    pairAff = (actorMaliciousNpc == otherMaliciousNpc) ? 75 : -60;
+                }
+                else if (actorFriendlyBeast || otherFriendlyBeast)
+                {
+                    // Friendly high-IQ beasts are friendly to good/neutral NPCs (+60) and hostile to Malicious NPCs (-50)
+                    bool hasMaliciousNpc = actorMaliciousNpc || otherMaliciousNpc;
+                    pairAff = hasMaliciousNpc ? -50 : 60;
+                }
+                else if (actorMaliciousNpc || otherMaliciousNpc)
+                {
+                    // Malicious NPCs can ally with hostile beasts (+45) to conspire against settlements!
+                    pairAff = 45;
                 }
                 else
                 {
-                    // Beasts vs NPCs start mutually hostile (-30)
-                    ctx.StateStore.SetPairAffinity(actor.Id, other.Id, -30);
-                    ctx.StateStore.SetPairAffinity(other.Id, actor.Id, -30);
+                    // Standard hostile beasts vs good/neutral NPCs start mutually hostile (-30)
+                    pairAff = -30;
+                }
+
+                ctx.StateStore.SetPairAffinity(actor.Id, other.Id, pairAff);
+                ctx.StateStore.SetPairAffinity(other.Id, actor.Id, pairAff);
+            }
+        }
+
+        private bool HasAliveConspiracyCandidates()
+        {
+            bool hasMaliciousNpc = false;
+            bool hasHostileBeast = false;
+            foreach (var tag in _actorTags.Values)
+            {
+                if (tag == null || !tag.gameObject.activeInHierarchy || _combatSystem.GetHealth(tag.Id) <= 0f) continue;
+                if (tag.Role == ActorRole.Npc && tag.Disposition == DispositionAlignment.Malicious) hasMaliciousNpc = true;
+                if (tag.Role == ActorRole.Beast && tag.Disposition != DispositionAlignment.Friendly) hasHostileBeast = true;
+                if (hasMaliciousNpc && hasHostileBeast) return true;
+            }
+            return false;
+        }
+
+        private void DesignateConspiracyParticipants()
+        {
+            if (_worldEventDirector == null) return;
+            int npcBudget = 2;
+            int beastBudget = 3;
+            foreach (var tag in _actorTags.Values)
+            {
+                if (tag == null || !tag.gameObject.activeInHierarchy || _combatSystem.GetHealth(tag.Id) <= 0f) continue;
+                if (npcBudget > 0 && tag.Role == ActorRole.Npc && tag.Disposition == DispositionAlignment.Malicious)
+                {
+                    _npcFactionAi?.SetConspiracyMember(tag.Id, true);
+                    _worldEventDirector.RegisterConspiracyParticipant(tag.Id);
+                    npcBudget--;
+                }
+                else if (beastBudget > 0 && tag.Role == ActorRole.Beast && tag.Disposition != DispositionAlignment.Friendly)
+                {
+                    _enemyAiSystem?.SetConspiracyAlly(tag.Id, true);
+                    _worldEventDirector.RegisterConspiracyParticipant(tag.Id);
+                    beastBudget--;
                 }
             }
         }

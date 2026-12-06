@@ -81,6 +81,12 @@
 | `RiverOfTimeKarmaAlteredEvent` | `Core/RiverOfTimeContracts.cs` | `Systems/RiverOfTimeSystem.cs` | `Systems/AchievementSystem.cs`, `View/HudController.cs` |
 | `RiverOfTimeBacklashEvent` | `Core/RiverOfTimeContracts.cs` | `Systems/RiverOfTimeSystem.cs` | `Engine/WorldSceneStreamer.cs`, `View/HudController.cs` |
 | `RiverOfTimeRejectedEvent` | `Core/RiverOfTimeContracts.cs` | `Systems/RiverOfTimeSystem.cs` | `View/HudController.cs` |
+| `WorldMetricChangedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/EnemyAiSystem.cs`, `Systems/WorldEventDirectorSystem.cs` | （供黑板與 UI 監聽） |
+| `ConspiracyOmenTriggeredEvent` | `Core/WorldEcologyContracts.cs` | `Systems/WorldEventDirectorSystem.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `View/HudController.cs` |
+| `DefenseQuestIssuedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/NpcFactionAiSystem.cs` | `View/HudController.cs` |
+| `ConspiracyAssaultStartedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/WorldEventDirectorSystem.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `View/HudController.cs` |
+| `ConspiracyResolvedEvent` | `Core/WorldEcologyContracts.cs` | `Systems/WorldEventDirectorSystem.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `View/HudController.cs` |
+| `FriendlyBeastInteractionEvent` | `Core/WorldEcologyContracts.cs` | `Systems/EnemyAiSystem.cs` | `View/HudController.cs` |
 
 ---
 
@@ -92,7 +98,7 @@
 
 | 檔案 | 主要型別 | 直接依賴（Depends On） | 被誰依賴（Depended By） |
 | :--- | :--- | :--- | :--- |
-| `Data/GameEnums.cs` | `EraRealm`, `CultivationPathType`, `BreakthroughMode`, `DamageNature`, `ItemCategory`, `StatType`, `ModifierOp`, `CombatState`, `ConditionType` | 無 | 幾乎所有 `Data`, `Core`, `Systems`, `Engine`, `View`, `Tests` 檔案 |
+| `Data/GameEnums.cs` | `EraRealm`, `CultivationPathType`, `BreakthroughMode`, `DamageNature`, `ItemCategory`, `StatType`, `ModifierOp`, `CombatState`, `ConditionType`, `DispositionAlignment`, `BeastIntelligenceTier`, `WorldEventPhase`, `WorldMetricType` | 無 | 幾乎所有 `Data`, `Core`, `Systems`, `Engine`, `View`, `Tests` 檔案 |
 | `Data/IdentifiableSO.cs` | `IdentifiableSO` | 無 | 所有 `*SO.cs` |
 | `Data/CommonDataStructs.cs` | `StatModifier`, `ConditionDefinition` | `Data/GameEnums.cs` | `Data/*SO.cs`, `Core/ConditionEvaluator.cs`, `Core/ModifierPipeline.cs`, `Systems/CharacterSystem.cs`, `Tests/*` |
 | `Data/OriginSO.cs` | `ItemStackEntry`, `OriginSO` | `Data/CommonDataStructs.cs`, `Data/GameEnums.cs`, `Data/IdentifiableSO.cs` | `Systems/CharacterSystem.cs`, `Engine/ProgressionLoopController.cs`, `View/Editor/P4WorldSceneBuilder.cs`, `Data/Editor/DefaultGameDataAssetGenerator.cs` |
@@ -126,6 +132,7 @@
 | `Core/P3Contracts.cs` | `CultivationBreakthroughEvent`, `TribulationStartedEvent`, `TribulationLightningTelegraphEvent`, `TribulationCompletedEvent`, `SoulDissipatedEvent`, `OnSamsaraResetEvent`, `TechniqueUnsealedEvent`, `Meditation*Event`, `FlightRejectedEvent`, `CombatCultivationGainedEvent`, `ActorRealmChangedEvent`, `CultivationManualUnlockedEvent` | `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/*`, `Engine/*`, `View/*`, `Tests/*` |
 | `Core/P4Contracts.cs` | `KarmaChoiceAppliedEvent`, `WorldNodeTravelRequestedEvent`, `Ui*RequestEvent`, `KarmaDialogueOpenedEvent`, `GameLoadedEvent`, `GameSavedEvent`, `AchievementUnlockedEvent`, `TradeCompletedEvent`, `WeaponEquippedEvent` | `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/*`, `Engine/*`, `View/CharacterAnimatorBridge.cs`, `View/HudController.cs` |
 | `Core/RiverOfTimeContracts.cs` | `EnterRiverOfTimeRequestEvent`, `CompleteRiverCrossingRequestEvent`, `RiverOfTimeStateChangedEvent`, `RiverOfTimeRejectedEvent`, `RiverOfTimeKarmaAlteredEvent`, `RiverOfTimeBacklashEvent` | `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/AchievementSystem.cs`, `Systems/RiverOfTimeSystem.cs`, `Engine/WorldSceneStreamer.cs`, `View/HudController.cs`, `Tests/EditMode/RiverOfTimeTests.cs` |
+| `Core/WorldEcologyContracts.cs` | `WorldMetricChangedEvent`, `ConspiracyOmenTriggeredEvent`, `DefenseQuestIssuedEvent`, `ConspiracyAssaultStartedEvent`, `ConspiracyResolvedEvent`, `UiAcceptDefenseQuestRequestEvent`, `FriendlyBeastInteractionEvent` | `Core/EntityId.cs`, `Core/EventBus.cs`, `Data/GameEnums.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `Systems/WorldEventDirectorSystem.cs`, `View/HudController.cs`, `Tests/EditMode/WorldEcologyAndConspiracyTests.cs` |
 
 ### 3. L3 Systems（`ShroudedRuins.Systems`）
 
@@ -144,6 +151,7 @@
 | `Systems/SamsaraSystem.cs` | `SamsaraSystem` | `Core/CombatContracts.cs`, `Core/ConditionEvaluator.cs`, `Core/EventBus.cs`, `Core/GameStateStore.cs`, `Core/P3Contracts.cs`, `Core/SaveSystem.cs`, `Data/TechniqueSO.cs`, `Data/TreasureSO.cs` | `Engine/ProgressionLoopController.cs`, `Tests/EditMode/SamsaraAndCultivationTests.cs` |
 | `Systems/TribulationSystem.cs` | `TribulationSystem` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameClock.cs`, `Core/P3Contracts.cs`, `Data/GameEnums.cs` | `Engine/ProgressionLoopController.cs`, `Tests/EditMode/SamsaraAndCultivationTests.cs` |
 | `Systems/WorldMapSystem.cs` | `WorldMapSystem` | `Core/ConditionEvaluator.cs`, `Core/EventBus.cs`, `Core/GameStateStore.cs`, `Core/P4Contracts.cs`, `Data/GameEnums.cs`, `Data/WorldNodeSO.cs` | `Engine/WorldSceneStreamer.cs`, `Tests/EditMode/KarmaAndWorldMapTests.cs` |
+| `Systems/WorldEventDirectorSystem.cs` | `WorldEventDirectorSystem` | `Core/ConditionEvaluator.cs`, `Core/EntityId.cs`, `Core/EventBus.cs`, `Core/GameClock.cs`, `Core/GameStateStore.cs`, `Core/WorldEcologyContracts.cs`, `Data/CommonDataStructs.cs`, `Data/GameEnums.cs` | `Engine/CombatLoopController.cs`, `Tests/EditMode/WorldEcologyAndConspiracyTests.cs` |
 
 ### 4. L4 Engine（`ShroudedRuins.Engine` & `ShroudedRuins.Engine.Editor`）
 
@@ -197,6 +205,7 @@
 | `Tests/EditMode/SamsaraAndCultivationTests.cs` | `SamsaraSystem`, `CultivationSystem`, `TribulationSystem`, `ActionCombatSystem` |
 | `Tests/EditMode/SaveSystemAndClockTests.cs` | `SaveSystem`, `GameClock`, `EventBus` |
 | `Tests/EditMode/TechniqueParamResolverTests.cs` | `TechniqueParamResolver`, `ModifierPipeline` |
+| `Tests/EditMode/WorldEcologyAndConspiracyTests.cs` | `EnemyAiSystem`, `NpcFactionAiSystem`, `WorldEventDirectorSystem` |
 
 ### 7. 場景、美術與非程式碼資產（Scenes, Art & Assets）
 

@@ -78,6 +78,39 @@ namespace ShroudedRuins.Data
         KarmaFlag = 5,
         KarmaRelationMin = 6,
         All = 7,
-        Any = 8
+        Any = 8,
+        WorldMetricMin = 9,
+        WorldMetricMax = 10
+    }
+
+    public enum DispositionAlignment
+    {
+        Neutral = 0,
+        Friendly = 1,
+        Malicious = 2
+    }
+
+    public enum BeastIntelligenceTier
+    {
+        Feral = 0,
+        HighIntelligence = 1
+    }
+
+    public enum WorldEventPhase
+    {
+        Inactive = 0,
+        Omen = 1,
+        ActiveAssault = 2,
+        Resolved = 3
+    }
+
+    public enum WorldMetricType
+    {
+        VillageProsperity = 0,      // 石村繁榮度
+        EvilNpcActivity = 1,        // 邪修活躍度
+        IntelligentBeastTrust = 2,  // 高靈智凶獸信任度
+        ForbiddenZoneAgitation = 3, // 禁區躁動值
+        BeastTidePressure = 4,      // 獸潮壓力值
+        VillageDefenseReadiness = 5 // 石村守備度
     }
 }

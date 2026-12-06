@@ -13,6 +13,7 @@ namespace ShroudedRuins.Core
         int GetItemCount(string itemId);
         bool HasKarmaFlag(string flag);
         int GetNpcAffinity(string npcId);
+        float GetWorldMetric(WorldMetricType metric);
     }
 
     [Serializable]
@@ -49,6 +50,13 @@ namespace ShroudedRuins.Core
         public CultivationPathType SelectedCultivationPath { get; internal set; } = CultivationPathType.LuanGu;
         public string EquippedWeaponId { get; internal set; } = string.Empty;
         public bool HasEquippedWeapon => !string.IsNullOrEmpty(EquippedWeaponId);
+        public string ActiveConspiracyId { get; internal set; } = string.Empty;
+        public WorldEventPhase ActiveConspiracyPhase { get; internal set; } = WorldEventPhase.Inactive;
+        public string ConspiracyTargetZone { get; internal set; } = string.Empty;
+        public string ConspiracyQuestGiverKey { get; internal set; } = string.Empty;
+        public bool ConspiracyQuestAccepted { get; internal set; }
+        public string ConspiracyOmenDescription { get; internal set; } = string.Empty;
+        public float ConspiracyTimeRemaining { get; internal set; }
 
         internal readonly Dictionary<CultivationPathType, int> _pathRealms = new Dictionary<CultivationPathType, int>();
         internal readonly Dictionary<CultivationPathType, float> _pathExps = new Dictionary<CultivationPathType, float>();
@@ -60,6 +68,15 @@ namespace ShroudedRuins.Core
         internal readonly Dictionary<string, int> _npcAffinities = new Dictionary<string, int>();
         internal readonly Dictionary<(EntityId, EntityId), int> _pairAffinities = new Dictionary<(EntityId, EntityId), int>();
         internal readonly HashSet<string> _unlockedAchievements = new HashSet<string>();
+        internal readonly Dictionary<WorldMetricType, float> _worldMetrics = new Dictionary<WorldMetricType, float>
+        {
+            { WorldMetricType.VillageProsperity, 70f },
+            { WorldMetricType.EvilNpcActivity, 25f },
+            { WorldMetricType.IntelligentBeastTrust, 50f },
+            { WorldMetricType.ForbiddenZoneAgitation, 20f },
+            { WorldMetricType.BeastTidePressure, 15f },
+            { WorldMetricType.VillageDefenseReadiness, 60f }
+        };
 
         public int GetRealmLevel(CultivationPathType path) => _pathRealms.TryGetValue(path, out var lvl) ? lvl : 0;
         public float GetPathExp(CultivationPathType path) => _pathExps.TryGetValue(path, out var exp) ? exp : 0f;
@@ -82,6 +99,8 @@ namespace ShroudedRuins.Core
         public int GetNpcAffinity(string npcId) => !string.IsNullOrEmpty(npcId) && _npcAffinities.TryGetValue(npcId, out var val) ? val : 0;
 
         public int GetPairAffinity(EntityId a, EntityId b) => _pairAffinities.TryGetValue((a, b), out var val) ? val : 0;
+
+        public float GetWorldMetric(WorldMetricType metric) => _worldMetrics.TryGetValue(metric, out var val) ? val : 50f;
     }
 
     /// <summary>
@@ -169,6 +188,12 @@ namespace ShroudedRuins.Core
             else _state._inventoryItems[itemId] = count;
         }
 
+        public void AddItemCount(string itemId, int delta)
+        {
+            if (string.IsNullOrEmpty(itemId) || delta == 0) return;
+            SetItemCount(itemId, _state.GetItemCount(itemId) + delta);
+        }
+
         public void AddKarmaFlag(string flag)
         {
             if (!string.IsNullOrEmpty(flag)) _state._karmaFlags.Add(flag);
@@ -191,6 +216,36 @@ namespace ShroudedRuins.Core
         {
             if (!a.IsValid || !b.IsValid || a == b) return;
             SetPairAffinity(a, b, _state.GetPairAffinity(a, b) + delta);
+        }
+
+        public float SetWorldMetric(WorldMetricType metric, float value)
+        {
+            float clamped = Math.Clamp(value, 0f, 100f);
+            _state._worldMetrics[metric] = clamped;
+            return clamped;
+        }
+
+        public float ModifyWorldMetric(WorldMetricType metric, float delta)
+        {
+            return SetWorldMetric(metric, _state.GetWorldMetric(metric) + delta);
+        }
+
+        public void SetActiveConspiracyState(
+            string conspiracyId,
+            WorldEventPhase phase,
+            string targetZone,
+            string questGiverKey,
+            string omenDescription,
+            float timeRemaining,
+            bool questAccepted)
+        {
+            _state.ActiveConspiracyId = conspiracyId ?? string.Empty;
+            _state.ActiveConspiracyPhase = phase;
+            _state.ConspiracyTargetZone = targetZone ?? string.Empty;
+            _state.ConspiracyQuestGiverKey = questGiverKey ?? string.Empty;
+            _state.ConspiracyOmenDescription = omenDescription ?? string.Empty;
+            _state.ConspiracyTimeRemaining = Math.Max(0f, timeRemaining);
+            _state.ConspiracyQuestAccepted = questAccepted;
         }
 
         public bool UnlockAchievement(string achievementId)

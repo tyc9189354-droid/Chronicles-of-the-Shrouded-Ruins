@@ -109,8 +109,15 @@ namespace ShroudedRuins.View.Editor
             daHuangRoot.AddComponent<WildBeastSpawner>();
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_CrimsonFlame", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 56f) + 1.0f, 56f), litShader, realmLevel: 0);
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_WildWolf", new Vector3(28f, SampleTerrainY(daHuangTerrain, 28f, 78f) + 1.0f, 78f), litShader, realmLevel: 0);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_FriendlySpiritTurtle", new Vector3(52f, SampleTerrainY(daHuangTerrain, 52f, 68f) + 1.0f, 68f), litShader, realmLevel: 3, disposition: DispositionAlignment.Friendly, intelligenceTier: BeastIntelligenceTier.HighIntelligence, displayName: "太古遺種・青鱗玄龜");
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_IronOx", new Vector3(-110f, SampleTerrainY(daHuangTerrain, -110f, 165f) + 1.0f, 165f), litShader, realmLevel: 3);
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_AncientRemnant", new Vector3(145f, SampleTerrainY(daHuangTerrain, 145f, 245f) + 1.0f, 245f), litShader, realmLevel: 10);
+
+            // Wilderness Malicious NPCs (邪修／禁區走狗 — capable of allying with hostile beasts)
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_EvilBloodCultivator", new Vector3(45f, SampleTerrainY(daHuangTerrain, 45f, 52f), 52f), new Color(0.85f, 0.16f, 0.18f),
+                "npc_evil_blood", "邪修・血骨散人", "桀桀……石村那株半截柳樹的秘密，很快便屬於我們！", litShader, realmLevel: 3, disposition: DispositionAlignment.Malicious);
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ForbiddenScout", new Vector3(-48f, SampleTerrainY(daHuangTerrain, -48f, 58f), 58f), new Color(0.62f, 0.12f, 0.24f),
+                "npc_evil_scout", "禁區走狗・黑羽", "生命禁區的意志已降臨大荒，擋路者死！", litShader, realmLevel: 4, disposition: DispositionAlignment.Malicious);
 
             var beidouRoot = new GameObject("WorldRoot_Beidou");
             Terrain beidouTerrain = BuildSculptedTerrain(beidouRoot.transform, "Beidou", new Color(0.08f, 0.10f, 0.18f), new Color(0.14f, 0.16f, 0.26f));
@@ -146,8 +153,8 @@ namespace ShroudedRuins.View.Editor
             SetSerializedField(streamer, "riverAnchor", riverAnchor);
             SetSerializedField(streamer, "combatLoop", combatLoop);
 
-            // 6. Layered Player Cultivator
-            var player = BuildPlayerCultivator(new Vector3(0f, daHuangFloorY + 0.5f, 0f), litShader, out var playerTag, out var motor, out var inputAdapter);
+            // 6. Layered Player Cultivator (spawn in open courtyard in front of Stone Altar, clear of altar steps)
+            var player = BuildPlayerCultivator(new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 8.0f) + 0.25f, 8.0f), litShader, out var playerTag, out var motor, out var inputAdapter);
 
             // 7. Camera with URP PostProcessing
             Camera mainCam = Camera.main;
@@ -1342,7 +1349,7 @@ namespace ShroudedRuins.View.Editor
 
             var anchor = new GameObject("DaHuang_SpawnAnchor").transform;
             anchor.SetParent(zone, false);
-            anchor.position = center + new Vector3(0f, 0.5f, 0f);
+            anchor.position = new Vector3(center.x, terrain != null ? SampleTerrainY(terrain, center.x, center.z + 8.0f) + 0.25f : center.y + 0.25f, center.z + 8.0f);
             return anchor;
         }
 
@@ -1625,7 +1632,7 @@ namespace ShroudedRuins.View.Editor
             SetSerializedField(interactable, "karmaEvent", AssetDatabase.LoadAssetAtPath<KarmaEventSO>($"{DataAssetsDir}/KarmaEvents/KarmaEvent_LiuShen.asset"));
         }
 
-        private static void CreateCultivatorNpc(Transform parent, string objName, Vector3 pos, Color auraColor, string npcId, string displayName, string prompt, Shader litShader, float scaleMult = 1f, int realmLevel = 4)
+        private static void CreateCultivatorNpc(Transform parent, string objName, Vector3 pos, Color auraColor, string npcId, string displayName, string prompt, Shader litShader, float scaleMult = 1f, int realmLevel = 4, DispositionAlignment disposition = DispositionAlignment.Neutral)
         {
             var npc = new GameObject(objName);
             npc.transform.SetParent(parent, false);
@@ -1690,6 +1697,7 @@ namespace ShroudedRuins.View.Editor
 
             var npcTag = npc.AddComponent<EntityActorTag>();
             npcTag.ConfigureActor(ActorRole.Npc, realmLevel, npcId, displayName);
+            npcTag.ConfigureEcology(disposition, BeastIntelligenceTier.HighIntelligence);
             if (VillageNpcWanderController.IsStoneVillageNpc(npcId))
             {
                 npc.AddComponent<VillageNpcWanderController>();
@@ -1724,7 +1732,7 @@ namespace ShroudedRuins.View.Editor
                 litShader);
         }
 
-        private static void BuildEnemyPuppet(Transform parent, string enemyName, Vector3 pos, Shader litShader, int realmLevel = 1)
+        private static void BuildEnemyPuppet(Transform parent, string enemyName, Vector3 pos, Shader litShader, int realmLevel = 1, DispositionAlignment disposition = DispositionAlignment.Malicious, BeastIntelligenceTier intelligenceTier = BeastIntelligenceTier.Feral, string displayName = "")
         {
             var enemy = new GameObject(enemyName);
             enemy.transform.SetParent(parent, false);
@@ -1757,8 +1765,8 @@ namespace ShroudedRuins.View.Editor
             }
 
             var enemyTag = enemy.AddComponent<EntityActorTag>();
-            SetSerializedField(enemyTag, "isPlayer", false);
-            enemyTag.SetRealmLevel(realmLevel);
+            enemyTag.ConfigureActor(ActorRole.Beast, realmLevel, string.Empty, displayName);
+            enemyTag.ConfigureEcology(disposition, intelligenceTier);
             var enemyHurtbox = enemy.AddComponent<HurtboxTarget>();
             SetSerializedField(enemyHurtbox, "actorTag", enemyTag);
             enemy.AddComponent<HitboxDriver>();

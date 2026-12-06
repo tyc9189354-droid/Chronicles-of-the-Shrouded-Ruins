@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ShroudedRuins.Core;
+using ShroudedRuins.Data;
 using ShroudedRuins.Engine;
 using UnityEngine;
 using EntityId = ShroudedRuins.Core.EntityId;
@@ -12,10 +13,18 @@ namespace ShroudedRuins.View
     /// </summary>
     public sealed class WildBeastSpawner : MonoBehaviour
     {
-        [SerializeField] private int maxActiveBeasts = 14;
-        [SerializeField] private float spawnInterval = 5f;
-        [SerializeField] private float minRadiusFromVillage = 42f;
+        [SerializeField] private int maxActiveBeasts = 26;
+        [SerializeField] private int minVillageOutskirtBeasts = 12;
+        [SerializeField] private int maxVillageOutskirtBeasts = 18;
+        [SerializeField] private float villageOutskirtMinRadius = 38f;
+        [SerializeField] private float villageOutskirtMaxRadius = 92f;
+        [SerializeField] private float spawnInterval = 4f;
+        [SerializeField] private float minRadiusFromVillage = 38f;
         [SerializeField] private float maxRadiusFromVillage = 320f;
+
+        [Header("Dual-Sided Ecology Ratios (GEMINI.md Section 8)")]
+        [SerializeField] [Range(0f, 1f)] private float friendlyHighIqBeastRatio = 0.28f;
+        [SerializeField] private int maxActiveEvilNpcs = 4;
 
         [Header("External 3D Monster Prefabs (Quaternius / RPG Monster Duo / Rock Golem)")]
         [SerializeField] private GameObject[] monsterVisualPrefabs;
@@ -25,6 +34,15 @@ namespace ShroudedRuins.View
         private static readonly string[] GlacialSnowBeasts = { "雪原冰狼", "太古雪猿", "冰原翼虎" };
         private static readonly string[] DesertRuinBeasts = { "荒漠石傀儡", "沙海魔蠍", "大荒凶狼" };
         private static readonly string[] CentralValleyBeasts = { "大荒凶狼", "青鱗莽牛", "太古遺種・狻猊幼獸" };
+        private static readonly string[] EvilNpcTitles = { "血煞邪修", "禁區走狗", "大荒劫掠者", "叛道散修" };
+
+        private static bool IsHighIntelligenceSpecies(string beastName)
+        {
+            return beastName == "靈湖玄龜"
+                   || beastName == "蒼林狻猊"
+                   || beastName == "太古雪猿"
+                   || beastName == "太古遺種・狻猊幼獸";
+        }
 
         private static string PickBiomeBeastName(Vector3 pos)
         {
@@ -36,6 +54,7 @@ namespace ShroudedRuins.View
         }
 
         private readonly List<GameObject> _activeBeasts = new List<GameObject>();
+        private readonly List<GameObject> _activeEvilNpcs = new List<GameObject>();
         private float _spawnTimer = 1.0f;
         private CombatLoopController _combatLoop;
         private Shader _litShader;
@@ -67,10 +86,18 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<EntityDefeatedEvent>(OnEntityDefeated);
             }
 
-            // Spawn initial batch
+            // Spawn initial batch: 12~18 beasts around Stone Village outskirts + 4 deeper wilderness beasts
+            for (int i = 0; i < minVillageOutskirtBeasts; i++)
+            {
+                SpawnRandomBeast(forceVillageOutskirts: true);
+            }
             for (int i = 0; i < 4; i++)
             {
-                SpawnRandomBeast();
+                SpawnRandomBeast(forceVillageOutskirts: false);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                SpawnMaliciousWildernessNpc();
             }
         }
 
@@ -89,15 +116,47 @@ namespace ShroudedRuins.View
             {
                 if (_activeBeasts[i] == null) _activeBeasts.RemoveAt(i);
             }
+            for (int i = _activeEvilNpcs.Count - 1; i >= 0; i--)
+            {
+                if (_activeEvilNpcs[i] == null) _activeEvilNpcs.RemoveAt(i);
+            }
 
-            if (_activeBeasts.Count >= maxActiveBeasts) return;
+            if (_activeBeasts.Count >= maxActiveBeasts
+                && CountVillageOutskirtBeasts() >= minVillageOutskirtBeasts
+                && _activeEvilNpcs.Count >= maxActiveEvilNpcs) return;
 
             _spawnTimer -= Time.deltaTime;
             if (_spawnTimer <= 0f)
             {
                 _spawnTimer = spawnInterval;
-                SpawnRandomBeast();
+                int outskirtCount = CountVillageOutskirtBeasts();
+                if (outskirtCount < minVillageOutskirtBeasts)
+                {
+                    SpawnRandomBeast(forceVillageOutskirts: true);
+                }
+                else if (_activeEvilNpcs.Count < maxActiveEvilNpcs && Random.value < 0.30f)
+                {
+                    SpawnMaliciousWildernessNpc();
+                }
+                else if (_activeBeasts.Count < maxActiveBeasts)
+                {
+                    bool needOutskirt = outskirtCount < maxVillageOutskirtBeasts && Random.value < 0.65f;
+                    SpawnRandomBeast(forceVillageOutskirts: needOutskirt);
+                }
             }
+        }
+
+        private int CountVillageOutskirtBeasts()
+        {
+            int count = 0;
+            for (int i = 0; i < _activeBeasts.Count; i++)
+            {
+                var go = _activeBeasts[i];
+                if (go == null) continue;
+                float d = new Vector2(go.transform.position.x, go.transform.position.z).magnitude;
+                if (d <= villageOutskirtMaxRadius + 8f) count++;
+            }
+            return count;
         }
 
         private void OnEntityDefeated(EntityDefeatedEvent evt)
@@ -155,17 +214,14 @@ namespace ShroudedRuins.View
             return Mathf.Clamp(Mathf.RoundToInt(threat * 11f) + Random.Range(-1, 2), 1, 12);
         }
 
-        private void SpawnRandomBeast()
+        private void SpawnRandomBeast(bool forceVillageOutskirts = false)
         {
             if (_combatLoop == null) _combatLoop = FindFirstObjectByType<CombatLoopController>();
 
             float angle = Random.Range(0f, Mathf.PI * 2f);
-            float dist = Random.Range(minRadiusFromVillage, maxRadiusFromVillage);
-            // Low probability of spawning near Stone Village (< 95m)
-            if (dist < 95f && Random.value < 0.80f)
-            {
-                dist = Random.Range(105f, maxRadiusFromVillage);
-            }
+            float dist = forceVillageOutskirts
+                ? Random.Range(villageOutskirtMinRadius, villageOutskirtMaxRadius)
+                : Random.Range(villageOutskirtMaxRadius + 8f, maxRadiusFromVillage);
             Vector3 pos = new Vector3(Mathf.Cos(angle) * dist, 1.0f, Mathf.Sin(angle) * dist);
 
             Terrain terrain = Terrain.activeTerrain;
@@ -176,9 +232,13 @@ namespace ShroudedRuins.View
 
             int realmLevel = ComputeSpawnRealmLevel(pos);
             string beastName = PickBiomeBeastName(pos);
+            bool isHighIq = IsHighIntelligenceSpecies(beastName);
+            bool isFriendly = isHighIq && Random.value < friendlyHighIqBeastRatio;
+            BeastIntelligenceTier iqTier = isHighIq ? BeastIntelligenceTier.HighIntelligence : BeastIntelligenceTier.Feral;
+            DispositionAlignment disposition = isFriendly ? DispositionAlignment.Friendly : DispositionAlignment.Malicious;
             float scale = 0.85f + realmLevel * 0.05f;
 
-            var beast = new GameObject($"WildBeast_{beastName}_R{realmLevel}");
+            var beast = new GameObject(isFriendly ? $"FriendlyBeast_{beastName}_R{realmLevel}" : $"WildBeast_{beastName}_R{realmLevel}");
             beast.transform.SetParent(transform, false);
             beast.transform.localScale = Vector3.one * scale;
 
@@ -186,7 +246,6 @@ namespace ShroudedRuins.View
             col.height = 2.0f;
             col.radius = 0.55f;
 
-            Color bodyColor = Color.Lerp(new Color(0.24f, 0.16f, 0.14f), new Color(0.45f, 0.12f, 0.18f), realmLevel / 10f);
             bool usedExternalModel = TryAttachExternalMonsterVisual(beast.transform);
             if (!usedExternalModel)
             {
@@ -201,7 +260,8 @@ namespace ShroudedRuins.View
             beast.transform.position = pos;
 
             var tag = beast.AddComponent<EntityActorTag>();
-            tag.ConfigureActor(ActorRole.Beast, realmLevel, string.Empty, beastName);
+            tag.ConfigureActor(ActorRole.Beast, realmLevel, string.Empty, isFriendly ? $"{beastName}・友善" : beastName);
+            tag.ConfigureEcology(disposition, iqTier);
 
             beast.AddComponent<HurtboxTarget>();
             beast.AddComponent<HitboxDriver>();
@@ -213,6 +273,54 @@ namespace ShroudedRuins.View
 
             _combatLoop?.RegisterDynamicBeast(tag);
             _activeBeasts.Add(beast);
+        }
+
+        private void SpawnMaliciousWildernessNpc()
+        {
+            if (_combatLoop == null) _combatLoop = FindFirstObjectByType<CombatLoopController>();
+
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float dist = Random.Range(46f, 115f);
+            Vector3 pos = new Vector3(Mathf.Cos(angle) * dist, 0.2f, Mathf.Sin(angle) * dist);
+
+            Terrain terrain = Terrain.activeTerrain;
+            if (terrain != null)
+            {
+                pos.y = terrain.SampleHeight(pos) + terrain.transform.position.y + 0.1f;
+            }
+
+            int realmLevel = Mathf.Clamp(ComputeSpawnRealmLevel(pos) + 1, 1, 5);
+            string title = EvilNpcTitles[Random.Range(0, EvilNpcTitles.Length)];
+            string npcKey = $"npc_evil_{System.Guid.NewGuid().ToString("N").Substring(0, 6)}";
+
+            var npc = new GameObject($"MaliciousNPC_{title}_{npcKey}");
+            npc.transform.SetParent(transform, false);
+            npc.transform.position = pos;
+
+            var col = npc.AddComponent<CapsuleCollider>();
+            col.height = 1.9f;
+            col.radius = 0.42f;
+            col.center = new Vector3(0f, 0.95f, 0f);
+
+            ProceduralModelFactory.BuildStylizedHumanoid(
+                npc.transform,
+                $"Procedural_{npcKey}",
+                HumanoidStyle.HunterBronze,
+                new Color(0.28f, 0.08f, 0.12f),
+                new Color(0.65f, 0.16f, 0.18f),
+                _litShader,
+                withAuraRing: false);
+
+            var tag = npc.AddComponent<EntityActorTag>();
+            tag.ConfigureActor(ActorRole.Npc, realmLevel, npcKey, title);
+            tag.ConfigureEcology(DispositionAlignment.Malicious, BeastIntelligenceTier.HighIntelligence);
+
+            npc.AddComponent<HurtboxTarget>();
+            npc.AddComponent<HitboxDriver>();
+            npc.AddComponent<EnemyOverheadTag>();
+
+            _combatLoop?.RegisterDynamicNpc(tag);
+            _activeEvilNpcs.Add(npc);
         }
 
         private bool TryAttachExternalMonsterVisual(Transform parent)

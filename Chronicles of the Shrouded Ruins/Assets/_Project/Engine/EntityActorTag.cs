@@ -1,4 +1,5 @@
 using ShroudedRuins.Core;
+using ShroudedRuins.Data;
 using UnityEngine;
 using EntityId = ShroudedRuins.Core.EntityId;
 
@@ -23,6 +24,8 @@ namespace ShroudedRuins.Engine
         [SerializeField] private string npcKey;
         [SerializeField] private string displayName;
         [SerializeField] private Transform lockOnPoint;
+        [SerializeField] private DispositionAlignment disposition = DispositionAlignment.Neutral;
+        [SerializeField] private BeastIntelligenceTier intelligenceTier = BeastIntelligenceTier.Feral;
 
         public EntityId Id { get; private set; }
         public bool IsPlayer => isPlayer || role == ActorRole.Player;
@@ -31,6 +34,8 @@ namespace ShroudedRuins.Engine
         public string NpcKey => npcKey;
         public string DisplayName => displayName;
         public Transform LockOnPoint => lockOnPoint != null ? lockOnPoint : transform;
+        public DispositionAlignment Disposition => disposition;
+        public BeastIntelligenceTier IntelligenceTier => intelligenceTier;
 
         private void Awake()
         {
@@ -50,6 +55,12 @@ namespace ShroudedRuins.Engine
             realmLevel = Mathf.Max(0, realm);
             npcKey = key;
             displayName = name;
+        }
+
+        public void ConfigureEcology(DispositionAlignment align, BeastIntelligenceTier tier = BeastIntelligenceTier.Feral)
+        {
+            disposition = align;
+            intelligenceTier = tier;
         }
     }
 }

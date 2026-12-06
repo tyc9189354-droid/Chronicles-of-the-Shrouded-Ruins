@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ShroudedRuins.Core;
+using ShroudedRuins.Data;
 using UnityEngine;
 using EntityId = ShroudedRuins.Core.EntityId;
 
@@ -20,6 +21,8 @@ namespace ShroudedRuins.Systems
             public EntityId Id;
             public string NpcKey;
             public bool IsLiuShen;
+            public DispositionAlignment Disposition;
+            public bool IsConspiracyMember;
             public float AggroRadius;
             public float AttackRange;
             public float MoveSpeed;
@@ -41,6 +44,13 @@ namespace ShroudedRuins.Systems
         private EntityId _playerId;
         private Vector3 _barrierCenter;
         private float _barrierRadius = 30f;
+        private Vector3 _villageCenter = Vector3.zero;
+        private Vector3 _villageGatePos = new Vector3(0f, 0f, 28f);
+        private float _villageAlertGatherRadius = 68f;
+        private float _villageDefenseAssistRadius = 50f;
+        private WorldEventPhase _conspiracyPhase = WorldEventPhase.Inactive;
+        private Vector3 _omenStagingPos;
+        private Vector3 _assaultTargetPos;
 
         public float RallyChance { get; set; } = 0.60f;
         public float RallyRadius { get; set; } = 28f;
@@ -54,12 +64,18 @@ namespace ShroudedRuins.Systems
 
             _eventBus.Subscribe<HitResolvedEvent>(OnHitResolved);
             _eventBus.Subscribe<EntityDefeatedEvent>(OnEntityDefeated);
+            _eventBus.Subscribe<ConspiracyOmenTriggeredEvent>(OnConspiracyOmen);
+            _eventBus.Subscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssault);
+            _eventBus.Subscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
         }
 
         public void Dispose()
         {
             _eventBus.Unsubscribe<HitResolvedEvent>(OnHitResolved);
             _eventBus.Unsubscribe<EntityDefeatedEvent>(OnEntityDefeated);
+            _eventBus.Unsubscribe<ConspiracyOmenTriggeredEvent>(OnConspiracyOmen);
+            _eventBus.Unsubscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssault);
+            _eventBus.Unsubscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
         }
 
         public void SetPlayerId(EntityId playerId) => _playerId = playerId;
@@ -70,19 +86,51 @@ namespace ShroudedRuins.Systems
             _barrierRadius = Math.Max(1f, radius);
         }
 
-        public void RegisterNpc(EntityId id, string npcKey, bool isLiuShen, float aggroRadius = 15f, float attackRange = 2.6f, float moveSpeed = 4.2f, float attackInterval = 1.6f)
+        public void SetVillageDefenseZones(Vector3 villageCenter, Vector3 gatePos, float alertGatherRadius = 68f, float defenseAssistRadius = 50f)
+        {
+            _villageCenter = villageCenter;
+            _villageGatePos = gatePos;
+            _villageAlertGatherRadius = alertGatherRadius;
+            _villageDefenseAssistRadius = defenseAssistRadius;
+        }
+
+        public void RegisterNpc(
+            EntityId id,
+            string npcKey,
+            bool isLiuShen,
+            float aggroRadius = 15f,
+            float attackRange = 2.6f,
+            float moveSpeed = 4.2f,
+            float attackInterval = 1.6f,
+            DispositionAlignment disposition = DispositionAlignment.Neutral,
+            bool isConspiracyMember = false)
         {
             if (!id.IsValid) return;
+            if (disposition == DispositionAlignment.Malicious && !string.IsNullOrEmpty(npcKey) && _stateStore.Snapshot.GetNpcAffinity(npcKey) >= 0)
+            {
+                _stateStore.SetNpcAffinity(npcKey, -55);
+            }
             _npcs[id] = new NpcAgent
             {
                 Id = id,
                 NpcKey = npcKey,
                 IsLiuShen = isLiuShen,
+                Disposition = disposition,
+                IsConspiracyMember = isConspiracyMember,
                 AggroRadius = aggroRadius,
                 AttackRange = isLiuShen ? _barrierRadius : attackRange,
                 MoveSpeed = isLiuShen ? 0f : moveSpeed,
-                AttackInterval = isLiuShen ? 0.9f : attackInterval
+                AttackInterval = isLiuShen ? 0.9f : attackInterval,
+                IsHostileToPlayer = disposition == DispositionAlignment.Malicious
             };
+        }
+
+        public void SetConspiracyMember(EntityId id, bool isMember)
+        {
+            if (_npcs.TryGetValue(id, out var npc))
+            {
+                npc.IsConspiracyMember = isMember;
+            }
         }
 
         public void StartSparring(string npcKey, float duration = 15f)
@@ -138,6 +186,15 @@ namespace ShroudedRuins.Systems
                 }
             }
 
+            // Pre-check nearest beast approaching Stone Village for gate gathering & defense assist
+            EntityId villageAlertBeast = FindNearestBeastInRadius(_villageCenter, _villageAlertGatherRadius, beastIds, isAlive, getPosition);
+            bool beastsNearVillageGate = villageAlertBeast.IsValid;
+            bool beastsInAssistRange = beastsNearVillageGate &&
+                Vector2.Distance(
+                    new Vector2(getPosition(villageAlertBeast).x, getPosition(villageAlertBeast).z),
+                    new Vector2(_villageCenter.x, _villageCenter.z)) <= _villageDefenseAssistRadius;
+            int gateSlotIndex = 0;
+
             // 2. Run behavior per NPC
             foreach (var npc in _npcs.Values)
             {
@@ -152,10 +209,10 @@ namespace ShroudedRuins.Systems
 
                 Vector3 myPos = getPosition(npc.Id);
 
-                // Liu Shen immediately attacks any Beast inside the protective barrier
+                // Liu Shen immediately attacks any hostile Beast or malicious NPC inside the protective barrier
                 if (npc.IsLiuShen)
                 {
-                    EntityId intruder = FindNearestBeastInRadius(_barrierCenter, _barrierRadius, beastIds, isAlive, getPosition);
+                    EntityId intruder = FindNearestHostileIntruderInRadius(_barrierCenter, _barrierRadius, beastIds, isAlive, getPosition);
                     if (intruder.IsValid)
                     {
                         npc.Timer = npc.AttackInterval;
@@ -166,22 +223,64 @@ namespace ShroudedRuins.Systems
 
                 int affinity = _stateStore.Snapshot.GetNpcAffinity(npc.NpcKey);
 
-                // Hostile NPC attacks player
-                if (npc.IsHostileToPlayer && _playerId.IsValid && isAlive(_playerId))
+                // Hostile NPC attacks player or nearest friendly NPC, or marches on conspiracy target
+                if (npc.IsHostileToPlayer)
                 {
-                    float dist = Vector3.Distance(myPos, playerPos);
-                    if (dist <= npc.AttackRange)
+                    EntityId hostileTarget = FindNearestHostileTargetForMaliciousNpc(npc.Id, myPos, npc.AggroRadius, playerPos, isAlive, getPosition);
+                    if (hostileTarget.IsValid)
                     {
-                        npc.Timer = npc.AttackInterval;
-                        triggerAttackOnTarget?.Invoke(npc.Id, _playerId);
+                        Vector3 hPos = hostileTarget == _playerId ? playerPos : getPosition(hostileTarget);
+                        float dist = Vector3.Distance(myPos, hPos);
+                        if (dist <= npc.AttackRange)
+                        {
+                            npc.Timer = npc.AttackInterval;
+                            triggerAttackOnTarget?.Invoke(npc.Id, hostileTarget);
+                        }
+                        else
+                        {
+                            Vector3 dir = hPos - myPos;
+                            dir.y = 0f;
+                            if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
+                        }
+                        continue;
                     }
-                    else if (dist <= npc.AggroRadius)
+
+                    if (npc.IsConspiracyMember && (_conspiracyPhase == WorldEventPhase.Omen || _conspiracyPhase == WorldEventPhase.ActiveAssault))
                     {
-                        Vector3 dir = (playerPos - myPos);
-                        dir.y = 0f;
-                        if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
+                        Vector3 goal = _conspiracyPhase == WorldEventPhase.Omen ? _omenStagingPos : _assaultTargetPos;
+                        Vector3 toGoal = goal - myPos;
+                        toGoal.y = 0f;
+                        float threshold = _conspiracyPhase == WorldEventPhase.Omen ? 6f : 3.5f;
+                        if (toGoal.magnitude > threshold)
+                        {
+                            moveStep?.Invoke(npc.Id, toGoal.normalized * (npc.MoveSpeed * 0.85f * dt));
+                        }
                     }
                     continue;
+                }
+
+                // Village defense assist: if beasts push close to Stone Village, non-hostile NPCs assist player in attacking them
+                if (beastsInAssistRange && affinity >= 0)
+                {
+                    EntityId villageThreat = FindNearestBeastInRadius(myPos, 55f, beastIds, isAlive, getPosition);
+                    if (!villageThreat.IsValid) villageThreat = villageAlertBeast;
+                    if (villageThreat.IsValid)
+                    {
+                        Vector3 threatPos = getPosition(villageThreat);
+                        float dist = Vector3.Distance(myPos, threatPos);
+                        if (dist <= npc.AttackRange)
+                        {
+                            npc.Timer = npc.AttackInterval;
+                            triggerAttackOnTarget?.Invoke(npc.Id, villageThreat);
+                        }
+                        else
+                        {
+                            Vector3 dir = (threatPos - myPos);
+                            dir.y = 0f;
+                            if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
+                        }
+                        continue;
+                    }
                 }
 
                 // Friendly NPC (affinity >= 60) defends player against Beasts or Hostile NPCs in range
@@ -203,8 +302,8 @@ namespace ShroudedRuins.Systems
                             dir.y = 0f;
                             if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
                         }
+                        continue;
                     }
-                    continue;
                 }
 
                 // Pairwise hostility against other NPCs or Beasts (e.g., if provoked or natural enemy)
@@ -224,8 +323,69 @@ namespace ShroudedRuins.Systems
                         dir.y = 0f;
                         if (dir.sqrMagnitude > 0.001f) moveStep?.Invoke(npc.Id, dir.normalized * (npc.MoveSpeed * dt));
                     }
+                    continue;
+                }
+
+                // Alert stance: when beasts approach Stone Village, villagers gather at the Stone Village Gate
+                if (beastsNearVillageGate && affinity >= 0)
+                {
+                    float offsetX = (gateSlotIndex - 2) * 2.2f;
+                    gateSlotIndex++;
+                    Vector3 guardPos = _villageGatePos + new Vector3(offsetX, 0f, -2.0f);
+                    Vector3 toGuard = guardPos - myPos;
+                    toGuard.y = 0f;
+                    if (toGuard.magnitude > 1.0f)
+                    {
+                        moveStep?.Invoke(npc.Id, toGuard.normalized * (npc.MoveSpeed * dt));
+                    }
                 }
             }
+        }
+
+        private EntityId FindNearestHostileIntruderInRadius(Vector3 center, float radius, IReadOnlyList<EntityId> beasts, Func<EntityId, bool> isAlive, Func<EntityId, Vector3> getPos)
+        {
+            EntityId best = FindNearestBeastInRadius(center, radius, beasts, isAlive, getPos);
+            float bestSq = best.IsValid ? (getPos(best) - center).sqrMagnitude : radius * radius;
+
+            foreach (var other in _npcs.Values)
+            {
+                if (other.IsLiuShen || other.IsDefeated || !other.IsHostileToPlayer || !isAlive(other.Id)) continue;
+                float dSq = (getPos(other.Id) - center).sqrMagnitude;
+                if (dSq <= bestSq)
+                {
+                    bestSq = dSq;
+                    best = other.Id;
+                }
+            }
+            return best;
+        }
+
+        private EntityId FindNearestHostileTargetForMaliciousNpc(EntityId selfId, Vector3 origin, float radius, Vector3 playerPos, Func<EntityId, bool> isAlive, Func<EntityId, Vector3> getPos)
+        {
+            EntityId best = EntityId.Invalid;
+            float bestSq = radius * radius;
+
+            if (_playerId.IsValid && isAlive(_playerId))
+            {
+                float dSq = (playerPos - origin).sqrMagnitude;
+                if (dSq <= bestSq)
+                {
+                    bestSq = dSq;
+                    best = _playerId;
+                }
+            }
+
+            foreach (var other in _npcs.Values)
+            {
+                if (other.Id == selfId || other.IsLiuShen || other.IsDefeated || other.IsHostileToPlayer || !isAlive(other.Id)) continue;
+                float dSq = (getPos(other.Id) - origin).sqrMagnitude;
+                if (dSq <= bestSq)
+                {
+                    bestSq = dSq;
+                    best = other.Id;
+                }
+            }
+            return best;
         }
 
         private EntityId FindNearestBeastInRadius(Vector3 center, float radius, IReadOnlyList<EntityId> beasts, Func<EntityId, bool> isAlive, Func<EntityId, Vector3> getPos)
@@ -237,6 +397,8 @@ namespace ShroudedRuins.Systems
             {
                 var id = beasts[i];
                 if (!id.IsValid || !isAlive(id)) continue;
+                // Friendly beasts (e.g. high-intelligence beasts with positive affinity toward player) are not treated as threats
+                if (_playerId.IsValid && _stateStore.Snapshot.GetPairAffinity(id, _playerId) > 0) continue;
                 float dSq = (getPos(id) - center).sqrMagnitude;
                 if (dSq <= bestSq)
                 {
@@ -335,6 +497,46 @@ namespace ShroudedRuins.Systems
             if (_npcs.TryGetValue(evt.EntityId, out var npc))
             {
                 npc.IsDefeated = true;
+            }
+        }
+
+        private void OnConspiracyOmen(ConspiracyOmenTriggeredEvent evt)
+        {
+            _conspiracyPhase = WorldEventPhase.Omen;
+            _omenStagingPos = evt.OmenStagingPosition;
+            _assaultTargetPos = evt.TargetPosition;
+
+            // Designated guardian NPC issues the defense quest to the player
+            foreach (var npc in _npcs.Values)
+            {
+                if (!npc.IsDefeated && npc.NpcKey == evt.QuestGiverNpcKey)
+                {
+                    _eventBus.Publish(new DefenseQuestIssuedEvent
+                    {
+                        ConspiracyId = evt.ConspiracyId,
+                        QuestGiverNpcKey = evt.QuestGiverNpcKey,
+                        QuestGiverDisplayName = evt.QuestGiverDisplayName,
+                        TargetZoneName = evt.TargetZoneName,
+                        QuestTitle = $"抵禦合謀襲擊：{evt.TargetZoneName}",
+                        QuestDescription = $"{evt.QuestGiverDisplayName}示警：{evt.OmenSummary} 請於預兆期提前瓦解密會，或死守{evt.TargetZoneName}！"
+                    });
+                    break;
+                }
+            }
+        }
+
+        private void OnConspiracyAssault(ConspiracyAssaultStartedEvent evt)
+        {
+            _conspiracyPhase = WorldEventPhase.ActiveAssault;
+            _assaultTargetPos = evt.TargetPosition;
+        }
+
+        private void OnConspiracyResolved(ConspiracyResolvedEvent evt)
+        {
+            _conspiracyPhase = WorldEventPhase.Inactive;
+            foreach (var npc in _npcs.Values)
+            {
+                npc.IsConspiracyMember = false;
             }
         }
     }

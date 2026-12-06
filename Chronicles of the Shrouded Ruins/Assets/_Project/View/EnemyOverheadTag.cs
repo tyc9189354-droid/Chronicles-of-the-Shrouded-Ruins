@@ -129,16 +129,27 @@ namespace ShroudedRuins.View
             bgRt.offsetMax = Vector2.zero;
 
             // Realm & Name Label
-            string realmName = CultivationPathCatalog.GetRealmName(pathType, realmLevel);
+            string realmName = (!isNpc && realmLevel == 0)
+                ? "野獸・無境界"
+                : CultivationPathCatalog.GetRealmName(pathType, realmLevel);
+            bool isFriendlyHighIqBeast = !isNpc && actorTag != null
+                && actorTag.IntelligenceTier == BeastIntelligenceTier.HighIntelligence
+                && actorTag.Disposition == DispositionAlignment.Friendly;
+            bool isMaliciousNpc = isNpc && actorTag != null && actorTag.Disposition == DispositionAlignment.Malicious;
             var realmGo = new GameObject("RealmLabel");
             realmGo.transform.SetParent(bgGo.transform, false);
             _realmText = realmGo.AddComponent<Text>();
             _realmText.font = _font;
             _realmText.fontSize = isNpc ? 16 : 18;
-            _realmText.color = new Color(0.92f, 0.76f, 0.38f, 1f);
+            _realmText.color = isFriendlyHighIqBeast
+                ? new Color(0.32f, 0.92f, 0.78f, 1f)
+                : isMaliciousNpc
+                    ? new Color(0.95f, 0.30f, 0.28f, 1f)
+                    : new Color(0.92f, 0.76f, 0.38f, 1f);
             _realmText.alignment = TextAnchor.MiddleCenter;
-            string namePrefix = (isNpc && actorTag != null && !string.IsNullOrEmpty(actorTag.DisplayName))
-                ? $"{actorTag.DisplayName}\n"
+            string roleBadge = isFriendlyHighIqBeast ? "[友善靈獸] " : isMaliciousNpc ? "[邪修] " : string.Empty;
+            string namePrefix = (actorTag != null && !string.IsNullOrEmpty(actorTag.DisplayName))
+                ? $"{roleBadge}{actorTag.DisplayName}\n"
                 : string.Empty;
             _realmText.text = $"{namePrefix}【{realmName}】";
             var rRt = _realmText.rectTransform;

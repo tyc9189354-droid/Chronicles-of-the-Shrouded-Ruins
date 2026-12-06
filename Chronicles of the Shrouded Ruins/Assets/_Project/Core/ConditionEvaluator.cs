@@ -61,6 +61,14 @@ namespace ShroudedRuins.Core
                     }
                     return false;
 
+                case ConditionType.WorldMetricMin:
+                    return Enum.TryParse<WorldMetricType>(condition.TargetId, true, out var minMetric)
+                           && context.GetWorldMetric(minMetric) >= condition.RequiredValue;
+
+                case ConditionType.WorldMetricMax:
+                    return Enum.TryParse<WorldMetricType>(condition.TargetId, true, out var maxMetric)
+                           && context.GetWorldMetric(maxMetric) <= condition.RequiredValue;
+
                 default:
                     return false;
             }

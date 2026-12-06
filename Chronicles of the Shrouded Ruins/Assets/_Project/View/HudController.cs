@@ -119,6 +119,11 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<GameSavedEvent>(OnGameSaved);
                 ctx.Bus.Subscribe<GameLoadedEvent>(OnGameLoaded);
                 ctx.Bus.Subscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
+                ctx.Bus.Subscribe<ConspiracyOmenTriggeredEvent>(OnConspiracyOmen);
+                ctx.Bus.Subscribe<DefenseQuestIssuedEvent>(OnDefenseQuestIssued);
+                ctx.Bus.Subscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssaultStarted);
+                ctx.Bus.Subscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
+                ctx.Bus.Subscribe<FriendlyBeastInteractionEvent>(OnFriendlyBeastInteraction);
             }
         }
 
@@ -148,6 +153,11 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<GameSavedEvent>(OnGameSaved);
             ctx.Bus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
             ctx.Bus.Unsubscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
+            ctx.Bus.Unsubscribe<ConspiracyOmenTriggeredEvent>(OnConspiracyOmen);
+            ctx.Bus.Unsubscribe<DefenseQuestIssuedEvent>(OnDefenseQuestIssued);
+            ctx.Bus.Unsubscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssaultStarted);
+            ctx.Bus.Unsubscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
+            ctx.Bus.Unsubscribe<FriendlyBeastInteractionEvent>(OnFriendlyBeastInteraction);
         }
 
         private void Update()
@@ -403,6 +413,46 @@ namespace ShroudedRuins.View
             _combatFeedText.color = BronzeGold;
             _combatFeedText.text = $"【破境成功】晉升「{realmName}」！（道基純度 {evt.DaoPurity:0}）";
             _feedTimer = 3.0f;
+        }
+
+        private void OnConspiracyOmen(ConspiracyOmenTriggeredEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = new Color(0.95f, 0.72f, 0.25f, 1f);
+            _combatFeedText.text = $"【世界預兆】{evt.OmenSummary}";
+            _feedTimer = 4.5f;
+        }
+
+        private void OnDefenseQuestIssued(DefenseQuestIssuedEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = BronzeGold;
+            _combatFeedText.text = $"【抵禦委託・{evt.QuestGiverDisplayName}】{evt.QuestTitle}";
+            _feedTimer = 5.0f;
+        }
+
+        private void OnConspiracyAssaultStarted(ConspiracyAssaultStartedEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = CinnabarRed;
+            _combatFeedText.text = $"【緊急警報】邪修與凶獸聯軍正進攻{evt.TargetZoneName}！";
+            _feedTimer = 5.0f;
+        }
+
+        private void OnConspiracyResolved(ConspiracyResolvedEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = evt.Succeeded ? JadeGreen : CinnabarRed;
+            _combatFeedText.text = $"【事件結算】{evt.Summary}";
+            _feedTimer = 4.5f;
+        }
+
+        private void OnFriendlyBeastInteraction(FriendlyBeastInteractionEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = JadeGreen;
+            _combatFeedText.text = $"【靈獸結緣】{evt.Message}";
+            _feedTimer = 3.5f;
         }
 
         private void OnMeditationStateChanged(MeditationStateChangedEvent evt)

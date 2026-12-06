@@ -22,6 +22,8 @@ namespace ShroudedRuins.Data
         [SerializeField] private float moveSpeed = 4.5f;
         [SerializeField] private float aggroRadius = 15f;
         [SerializeField] private bool isSupremeBoss;
+        [SerializeField] private BeastIntelligenceTier intelligenceTier = BeastIntelligenceTier.Feral;
+        [SerializeField] private DispositionAlignment defaultDisposition = DispositionAlignment.Malicious;
         [SerializeField] private List<string> techniqueIds = new List<string>();
         [SerializeField] private List<LootDropEntry> lootTable = new List<LootDropEntry>();
 
@@ -30,6 +32,8 @@ namespace ShroudedRuins.Data
         public float MoveSpeed => moveSpeed;
         public float AggroRadius => aggroRadius;
         public bool IsSupremeBoss => isSupremeBoss;
+        public BeastIntelligenceTier IntelligenceTier => intelligenceTier;
+        public DispositionAlignment DefaultDisposition => defaultDisposition;
         public IReadOnlyList<string> TechniqueIds => techniqueIds;
         public IReadOnlyList<LootDropEntry> LootTable => lootTable;
     }
