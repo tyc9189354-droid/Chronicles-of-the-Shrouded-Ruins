@@ -217,6 +217,15 @@ namespace ShroudedRuins.View.Editor
             if (profile != null) volume.sharedProfile = profile;
         }
 
+        private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 0.0001f) return Vector2.Distance(p, a);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / lenSq);
+            return Vector2.Distance(p, a + ab * t);
+        }
+
         private static float SampleTerrainY(Terrain terrain, float x, float z)
         {
             return terrain != null ? terrain.SampleHeight(new Vector3(x, 0f, z)) + terrain.transform.position.y : 0f;
@@ -255,21 +264,31 @@ namespace ShroudedRuins.View.Editor
                     );
                     float huntingCorridor = Mathf.Max(xCorridor, zCorridor);
 
-                    // 3. East Spirit Water Lake (+145, +115), West Volcanic Lava Caldera (-165, +120),
+                    // 3. East Spirit Water Lake (+145, +115), Outer Stream (+360, -40),
+                    //    West Volcanic Lava Caldera (-165, +120), Lava River (-112, +52), Outer Magma (-370, -35),
                     //    North Glacial Pool (0, +255), South Desert Ruins (0, -200)
                     float eastLakeDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(145f, 115f));
+                    float outerStreamDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(360f, -40f));
                     float westLavaDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(-165f, 120f));
+                    float outerMagmaDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(-370f, -35f));
+                    float lavaRiverDist = DistanceToSegment(new Vector2(wx, wz), new Vector2(-85f, 12f), new Vector2(-139f, 92f));
                     float northIceDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, 255f));
                     float southDesertDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -200f));
 
-                    float eastMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(48f, 95f, eastLakeDist));
-                    float westMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(52f, 100f, westLavaDist));
-                    float northMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(42f, 90f, northIceDist));
+                    float eastMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(58f, 105f, eastLakeDist));
+                    float outerStreamMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(42f, 80f, outerStreamDist));
+                    float westMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(60f, 108f, westLavaDist));
+                    float outerMagmaMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 78f, outerMagmaDist));
+                    float lavaRiverMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 38f, lavaRiverDist));
+                    float northMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(48f, 92f, northIceDist));
                     float southMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(45f, 95f, southDesertDist));
 
                     float mask = Mathf.Min(
                         Mathf.Min(villageMask, huntingCorridor),
-                        Mathf.Min(Mathf.Min(eastMask, westMask), Mathf.Min(northMask, southMask))
+                        Mathf.Min(
+                            Mathf.Min(Mathf.Min(eastMask, outerStreamMask), Mathf.Min(westMask, outerMagmaMask)),
+                            Mathf.Min(lavaRiverMask, Mathf.Min(northMask, southMask))
+                        )
                     );
 
                     float n1 = Mathf.PerlinNoise((wx + 500f) * 0.0085f, (wz + 500f) * 0.0085f);
@@ -277,12 +296,24 @@ namespace ShroudedRuins.View.Editor
                     float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(420f, 585f, Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz))));
 
                     float baseH = (n1 * 0.42f + n2 * 0.16f + edgeRim * 0.65f) * mask;
-                    // Gentle lakebed depression (approx 2.6m baseline -> 0.5m bed so water/lava planes at y=2.0..2.3 sit cleanly)
+                    // Basin baseline 2.86m -> lake/river beds ~0.6m so water/lava planes at y=1.95..2.20 never clip terrain
                     float basinLift = 0.026f;
-                    float lakeDepression =
-                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 58f, eastLakeDist))) * 0.020f +
-                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 62f, westLavaDist))) * 0.021f +
-                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 48f, northIceDist))) * 0.018f;
+                    float lakeDepression = Mathf.Max(
+                        Mathf.Max(
+                            (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(36f, 56f, eastLakeDist))) * 0.022f,
+                            (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(24f, 40f, outerStreamDist))) * 0.020f
+                        ),
+                        Mathf.Max(
+                            Mathf.Max(
+                                (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(38f, 58f, westLavaDist))) * 0.022f,
+                                (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 38f, outerMagmaDist))) * 0.020f
+                            ),
+                            Mathf.Max(
+                                (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(10f, 16f, lavaRiverDist))) * 0.020f,
+                                (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(28f, 46f, northIceDist))) * 0.019f
+                            )
+                        )
+                    );
 
                     heights[z, x] = Mathf.Clamp01(basinLift + baseH - lakeDepression);
                 }
@@ -302,21 +333,27 @@ namespace ShroudedRuins.View.Editor
             var grassNorm = LoadPbrNormal("aerial_grass_rock");
             var sandTex = LoadPbrAlbedo("aerial_sand") ?? CreateNoiseTexture("DaHuang_SandTex", new Color(0.38f, 0.24f, 0.14f), new Color(0.55f, 0.36f, 0.20f), 20f);
             var sandNorm = LoadPbrNormal("aerial_sand");
-            var snowTex = CreateNoiseTexture("DaHuang_SnowTex", new Color(0.76f, 0.85f, 0.94f), new Color(0.92f, 0.96f, 1.0f), 18f);
-            var volcanicTex = CreateNoiseTexture("DaHuang_VolcanicTex", new Color(0.09f, 0.06f, 0.06f), new Color(0.20f, 0.09f, 0.07f), 24f);
+            var snowTex = CreateSeamlessSnowTexture("DaHuang_SnowTex", 512);
+            var volcanicTex = CreateSeamlessVolcanicTexture("DaHuang_VolcanicTex", 512);
 
-            var layerEarth = new TerrainLayer { diffuseTexture = earthTex, normalMapTexture = earthNorm, tileSize = new Vector2(14f, 14f) };
-            var layerRock = new TerrainLayer { diffuseTexture = rockTex, normalMapTexture = rockNorm, tileSize = new Vector2(16f, 16f) };
-            var layerGrass = new TerrainLayer { diffuseTexture = grassTex, normalMapTexture = grassNorm, tileSize = new Vector2(12f, 12f) };
-            var layerSand = new TerrainLayer { diffuseTexture = sandTex, normalMapTexture = sandNorm, diffuseRemapMax = new Color(0.95f, 0.72f, 0.50f, 1f), tileSize = new Vector2(14f, 14f) };
-            var layerSnow = new TerrainLayer { diffuseTexture = snowTex, tileSize = new Vector2(16f, 16f) };
-            var layerVolcanic = new TerrainLayer { diffuseTexture = volcanicTex, tileSize = new Vector2(14f, 14f) };
-            AssetDatabase.CreateAsset(layerEarth, $"{GeneratedDir}/Layer_DaHuang_Earth.terrainlayer");
-            AssetDatabase.CreateAsset(layerRock, $"{GeneratedDir}/Layer_DaHuang_Rock.terrainlayer");
-            AssetDatabase.CreateAsset(layerGrass, $"{GeneratedDir}/Layer_DaHuang_Grass.terrainlayer");
-            AssetDatabase.CreateAsset(layerSand, $"{GeneratedDir}/Layer_DaHuang_Sand.terrainlayer");
-            AssetDatabase.CreateAsset(layerSnow, $"{GeneratedDir}/Layer_DaHuang_Snow.terrainlayer");
-            AssetDatabase.CreateAsset(layerVolcanic, $"{GeneratedDir}/Layer_DaHuang_Volcanic.terrainlayer");
+            var layerEarth = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/TerrainSampleAssets/TerrainLayers/Grass_Soil_TerrainLayer.terrainlayer")
+                             ?? new TerrainLayer { diffuseTexture = earthTex, normalMapTexture = earthNorm, diffuseRemapMax = new Color(0.82f, 0.70f, 0.52f, 1f), tileSize = new Vector2(14f, 14f) };
+            var layerRock = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/TerrainSampleAssets/TerrainLayers/Rock_TerrainLayer.terrainlayer")
+                            ?? new TerrainLayer { diffuseTexture = rockTex, normalMapTexture = rockNorm, diffuseRemapMax = new Color(0.52f, 0.54f, 0.60f, 1f), tileSize = new Vector2(16f, 16f) };
+            var layerGrass = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/TerrainSampleAssets/TerrainLayers/Grass_Moss_TerrainLayer.terrainlayer")
+                             ?? new TerrainLayer { diffuseTexture = grassTex, normalMapTexture = grassNorm, diffuseRemapMax = new Color(0.38f, 1.0f, 0.42f, 1f), tileSize = new Vector2(12f, 12f) };
+            var layerSand = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/TerrainSampleAssets/TerrainLayers/Sand_TerrainLayer.terrainlayer")
+                            ?? new TerrainLayer { diffuseTexture = sandTex, normalMapTexture = sandNorm, diffuseRemapMax = new Color(1.0f, 0.82f, 0.36f, 1f), tileSize = new Vector2(14f, 14f) };
+            var layerSnow = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/TerrainSampleAssets/TerrainLayers/Snow_TerrainLayer.terrainlayer")
+                            ?? new TerrainLayer { diffuseTexture = snowTex, normalMapTexture = sandNorm, normalScale = 0.55f, smoothness = 0.28f, diffuseRemapMax = new Color(0.96f, 0.99f, 1.0f, 1f), tileSize = new Vector2(18f, 18f) };
+            var layerVolcanic = AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/TerrainSampleAssets/TerrainLayers/Black_Sand_TerrainLayer.terrainlayer")
+                                ?? new TerrainLayer { diffuseTexture = volcanicTex, normalMapTexture = rockNorm, normalScale = 1.25f, smoothness = 0.06f, diffuseRemapMax = new Color(0.85f, 0.78f, 0.74f, 1f), tileSize = new Vector2(16f, 16f) };
+            if (!AssetDatabase.Contains(layerEarth)) AssetDatabase.CreateAsset(layerEarth, $"{GeneratedDir}/Layer_DaHuang_Earth.terrainlayer");
+            if (!AssetDatabase.Contains(layerRock)) AssetDatabase.CreateAsset(layerRock, $"{GeneratedDir}/Layer_DaHuang_Rock.terrainlayer");
+            if (!AssetDatabase.Contains(layerGrass)) AssetDatabase.CreateAsset(layerGrass, $"{GeneratedDir}/Layer_DaHuang_Grass.terrainlayer");
+            if (!AssetDatabase.Contains(layerSand)) AssetDatabase.CreateAsset(layerSand, $"{GeneratedDir}/Layer_DaHuang_Sand.terrainlayer");
+            if (!AssetDatabase.Contains(layerSnow)) AssetDatabase.CreateAsset(layerSnow, $"{GeneratedDir}/Layer_DaHuang_Snow.terrainlayer");
+            if (!AssetDatabase.Contains(layerVolcanic)) AssetDatabase.CreateAsset(layerVolcanic, $"{GeneratedDir}/Layer_DaHuang_Volcanic.terrainlayer");
             terrainData.terrainLayers = new[] { layerEarth, layerRock, layerGrass, layerSand, layerSnow, layerVolcanic };
 
             int alphaRes = 256;
@@ -332,23 +369,30 @@ namespace ShroudedRuins.View.Editor
                     float wz = originOffset.z + ny * worldSize;
 
                     float steepness = terrainData.GetSteepness(nx, ny);
-                    float rockWeight = Mathf.Clamp01((steepness - 14f) / 22f);
+                    float worldH = terrainData.GetInterpolatedHeight(nx, ny);
+                    float rockWeight = Mathf.Clamp01((steepness - 13f) / 20f);
+                    float alpineSnow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 38f, worldH));
 
-                    float warpX = wx + (Mathf.PerlinNoise((wx + 900f) * 0.008f, (wz + 900f) * 0.008f) - 0.5f) * 110f;
-                    float warpZ = wz + (Mathf.PerlinNoise((wx + 1700f) * 0.008f, (wz + 1700f) * 0.008f) - 0.5f) * 110f;
+                    float warpX = wx
+                        + (Mathf.PerlinNoise((wx + 900f) * 0.007f, (wz + 900f) * 0.007f) - 0.5f) * 85f
+                        + (Mathf.PerlinNoise((wx + 2100f) * 0.022f, (wz + 2100f) * 0.022f) - 0.5f) * 28f;
+                    float warpZ = wz
+                        + (Mathf.PerlinNoise((wx + 1700f) * 0.007f, (wz + 1700f) * 0.007f) - 0.5f) * 85f
+                        + (Mathf.PerlinNoise((wx + 3100f) * 0.022f, (wz + 3100f) * 0.022f) - 0.5f) * 28f;
 
-                    float northSnow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(95f, 210f, warpZ));
-                    float southDesert = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-55f, -175f, warpZ));
-                    float eastForest = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(15f, 120f, warpX)) * (1f - northSnow * 0.85f) * (1f - southDesert * 0.85f);
-                    float westVolcanic = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-15f, -120f, warpX)) * (1f - northSnow * 0.85f) * (1f - southDesert * 0.85f);
-                    float villageGrass = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 65f, Vector2.Distance(new Vector2(wx, wz), Vector2.zero)))) * 0.85f;
+                    float northSnow = Mathf.Max(alpineSnow * 0.85f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(95f, 185f, warpZ)));
+                    float southDesert = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-55f, -145f, warpZ)) * (1f - alpineSnow * 0.7f);
+                    float eastForest = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 82f, warpX)) * (1f - northSnow) * (1f - southDesert);
+                    float westVolcanic = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-18f, -82f, warpX)) * (1f - northSnow) * (1f - southDesert);
+                    float valleyPatch = Mathf.PerlinNoise((wx + 400f) * 0.025f, (wz + 400f) * 0.025f);
+                    float villageGrass = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 62f, Vector2.Distance(new Vector2(wx, wz), Vector2.zero)))) * Mathf.Lerp(0.55f, 0.9f, valleyPatch);
 
-                    float wGrass = Mathf.Max(villageGrass, eastForest) * (1f - rockWeight);
-                    float wSand = southDesert * (1f - rockWeight);
-                    float wSnow = northSnow * (1f - rockWeight * 0.6f);
-                    float wVolc = westVolcanic * (1f - rockWeight * 0.5f);
-                    float wEarth = Mathf.Max(0.02f, 1f - rockWeight - wGrass - wSand - wSnow - wVolc);
-                    float sum = wEarth + rockWeight + wGrass + wSand + wSnow + wVolc;
+                    float wGrass = Mathf.Max(villageGrass, eastForest) * (1f - rockWeight * 0.75f);
+                    float wSand = southDesert * (1f - rockWeight * 0.7f);
+                    float wSnow = northSnow * (1f - rockWeight * 0.45f);
+                    float wVolc = westVolcanic * (1f - rockWeight * 0.4f);
+                    float wEarth = Mathf.Max(0f, 1f - rockWeight - wGrass - wSand - wSnow - wVolc);
+                    float sum = Mathf.Max(0.0001f, wEarth + rockWeight + wGrass + wSand + wSnow + wVolc);
 
                     splats[y, x, 0] = wEarth / sum;
                     splats[y, x, 1] = rockWeight / sum;
@@ -400,81 +444,176 @@ namespace ShroudedRuins.View.Editor
             return cur;
         }
 
+        private static GameObject[] LoadEnvPrefabs(params string[] paths)
+        {
+            var list = new System.Collections.Generic.List<GameObject>();
+            for (int i = 0; i < paths.Length; i++)
+            {
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(paths[i]);
+                if (go != null) list.Add(go);
+            }
+            return list.ToArray();
+        }
+
+        private static bool TrySpawnEnvPrefab(Transform parent, GameObject[] pool, System.Random rng, string name, Vector3 pos, float scale)
+        {
+            if (pool == null || pool.Length == 0) return false;
+            var prefab = pool[rng.Next(pool.Length)];
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            inst.name = name;
+            inst.transform.SetParent(parent, false);
+            inst.transform.position = pos;
+            inst.transform.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+            inst.transform.localScale = Vector3.one * scale;
+            return true;
+        }
+
         private static void BuildDaHuangBiomes(Transform parent, Terrain terrain, Shader litShader)
         {
             var biomesRoot = new GameObject("DaHuang_Biomes").transform;
             biomesRoot.SetParent(parent, false);
             var rng = new System.Random(101);
 
-            // Water & Lava landmarks + Manual Relics
-            CreateWaterSurface(biomesRoot, "DaHuang_SpiritWaterLake", new Vector3(145f, 2.2f, 115f), new Vector2(105f, 92f), litShader, isFrozen: false);
-            CreateWaterSurface(biomesRoot, "DaHuang_OuterStreamPool", new Vector3(360f, SampleTerrainY(terrain, 360f, -40f) + 0.35f, -40f), new Vector2(72f, 54f), litShader, isFrozen: false);
+            var forestTrees = LoadEnvPrefabs(
+                "Assets/TerrainSampleAssets/Prefabs/Trees/Conifer/Conifer.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Trees/Pines/Pine_A/Pine_A.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Trees/Pines/Pine_B/Pine_B.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Trees/Cypress/Cypress.prefab");
+            var mossRocks = LoadEnvPrefabs(
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_Overgrown_A.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_Overgrown_B.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Bush_A.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Fern_A.prefab");
+            var volcanicRocks = LoadEnvPrefabs(
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_A_01.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_C_01.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/BushDry_A.prefab");
+            var desertRocks = LoadEnvPrefabs(
+                "Assets/Ancraite/LimestoneRocks/URP/Prefabs/SM_RockV6.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_D.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/BushDry_B.prefab");
+            var snowTrees = LoadEnvPrefabs(
+                "Assets/TerrainSampleAssets/Prefabs/Trees/Pines/Pine_C/Pine_C.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Trees/Pines/Pine_D/Pine_D.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_B_01.prefab");
+
+            // Water & Lava landmarks + Manual Relics (sized strictly inside carved lakebeds to prevent terrain clipping)
+            CreateWaterSurface(biomesRoot, "DaHuang_SpiritWaterLake", new Vector3(145f, 2.15f, 115f), new Vector2(76f, 68f), litShader, isFrozen: false);
+            CreateWaterSurface(biomesRoot, "DaHuang_OuterStreamPool", new Vector3(360f, 2.15f, -40f), new Vector2(54f, 44f), litShader, isFrozen: false);
             BuildAmbientParticles(biomesRoot, new Vector3(145f, 3.5f, 115f), new Color(0.35f, 0.82f, 1.0f, 0.45f), new Vector3(95f, 6f, 85f));
-            CreateLitBox(biomesRoot, "SpiritLake_CenterAltar", new Vector3(145f, 2.4f, 115f), new Vector3(8f, 1.2f, 8f), new Color(0.28f, 0.34f, 0.36f), litShader, new Color(0.25f, 0.85f, 0.75f) * 0.9f);
-            CreateManualPickup(biomesRoot, "Pickup_Manual_MiJing_Relic", new Vector3(145f, 3.8f, 115f),
+            CreateLitBox(biomesRoot, "SpiritLake_CenterAltar", new Vector3(145f, 2.2f, 115f), new Vector3(8f, 1.2f, 8f), new Color(0.28f, 0.34f, 0.36f), litShader, new Color(0.25f, 0.85f, 0.75f) * 0.9f);
+            CreateManualPickup(biomesRoot, "Pickup_Manual_MiJing_Relic", new Vector3(145f, 3.6f, 115f),
                 CultivationPathType.MiJing, "item_manual_mijing", "《秘境法・輪海殘卷》", new Color(0.35f, 0.78f, 1.0f), litShader);
 
-            CreateLavaSurface(biomesRoot, "DaHuang_LavaLake", new Vector3(-165f, 2.0f, 120f), new Vector2(115f, 98f), litShader, yaw: 0f, tickDamage: 14f);
-            CreateLavaSurface(biomesRoot, "DaHuang_LavaRiver", new Vector3(-112f, 1.9f, 52f), new Vector2(28f, 96f), litShader, yaw: 34f, tickDamage: 12f);
-            CreateLavaSurface(biomesRoot, "DaHuang_OuterMagmaPool", new Vector3(-370f, SampleTerrainY(terrain, -370f, -35f) + 0.35f, -35f), new Vector2(68f, 52f), litShader, yaw: -18f, tickDamage: 15f);
+            CreateLavaSurface(biomesRoot, "DaHuang_LavaLake", new Vector3(-165f, 2.00f, 120f), new Vector2(82f, 72f), litShader, yaw: 0f, tickDamage: 14f);
+            CreateLavaSurface(biomesRoot, "DaHuang_LavaRiver", new Vector3(-112f, 1.95f, 52f), new Vector2(18f, 84f), litShader, yaw: 34f, tickDamage: 12f);
+            CreateLavaSurface(biomesRoot, "DaHuang_OuterMagmaPool", new Vector3(-370f, 2.05f, -35f), new Vector2(50f, 40f), litShader, yaw: -18f, tickDamage: 15f);
             BuildAmbientParticles(biomesRoot, new Vector3(-165f, 4.5f, 120f), new Color(1.0f, 0.38f, 0.10f, 0.70f), new Vector3(180f, 14f, 180f));
 
-            CreateWaterSurface(biomesRoot, "DaHuang_FrozenGlacierPool", new Vector3(0f, 2.3f, 255f), new Vector2(82f, 68f), litShader, isFrozen: true);
+            CreateWaterSurface(biomesRoot, "DaHuang_FrozenGlacierPool", new Vector3(0f, 2.20f, 255f), new Vector2(62f, 54f), litShader, isFrozen: true);
             BuildAmbientParticles(biomesRoot, new Vector3(0f, 6f, 255f), new Color(0.82f, 0.94f, 1.0f, 0.65f), new Vector3(450f, 18f, 320f));
 
             BuildAmbientParticles(biomesRoot, new Vector3(0f, 4f, -200f), new Color(0.86f, 0.66f, 0.36f, 0.45f), new Vector3(450f, 12f, 320f));
             CreateManualPickup(biomesRoot, "Pickup_Manual_JinHua_Relic", new Vector3(0f, SampleTerrainY(terrain, 0f, -200f) + 1.2f, -200f),
                 CultivationPathType.JinHua, "item_manual_jinhua", "《進化路・呼吸殘卷》", new Color(0.32f, 0.92f, 0.68f), litShader);
 
-            // Full-world 1200x1200 terrain-hugging biome prop scatter (-540..+540 on both X & Z)
+            // Full-world 1200x1200 natural terrain-hugging biome prop scatter (-520..+520 on both X & Z)
             int idx = 0;
-            for (int gz = -540; gz <= 540; gz += 56)
+            for (int gz = -520; gz <= 520; gz += 44)
             {
-                for (int gx = -540; gx <= 540; gx += 56)
+                for (int gx = -520; gx <= 520; gx += 44)
                 {
-                    float x = gx + (float)(rng.NextDouble() - 0.5) * 38f;
-                    float z = gz + (float)(rng.NextDouble() - 0.5) * 38f;
-                    if (Vector2.Distance(new Vector2(x, z), Vector2.zero) < 42f) continue;
-                    if (Vector2.Distance(new Vector2(x, z), new Vector2(145f, 115f)) < 54f) continue;
+                    float x = gx + (float)(rng.NextDouble() - 0.5) * 32f;
+                    float z = gz + (float)(rng.NextDouble() - 0.5) * 32f;
+                    float distFromVillage = Vector2.Distance(new Vector2(x, z), Vector2.zero);
+                    if (distFromVillage < 40f) continue;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(145f, 115f)) < 56f) continue;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(360f, -40f)) < 42f) continue;
                     if (Vector2.Distance(new Vector2(x, z), new Vector2(-165f, 120f)) < 58f) continue;
-                    if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, 255f)) < 44f) continue;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(-370f, -35f)) < 40f) continue;
+                    if (DistanceToSegment(new Vector2(x, z), new Vector2(-85f, 12f), new Vector2(-139f, 92f)) < 20f) continue;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, 255f)) < 46f) continue;
 
                     float y = SampleTerrainY(terrain, x, z);
-                    if (z > 145f)
+                    int variant = rng.Next(100);
+                    float scale = 0.85f + (float)rng.NextDouble() * 0.9f;
+
+                    if (z > 145f || y > 26f)
                     {
-                        float h = 5f + (float)rng.NextDouble() * 14f;
-                        CreateLitBox(biomesRoot, $"IceSpire_{idx++}", new Vector3(x, y + h * 0.45f, z),
-                            new Vector3(2.8f, h, 2.8f), new Color(0.68f, 0.86f, 0.98f), litShader, new Color(0.45f, 0.78f, 1.0f) * 0.45f);
+                        if (variant < 38)
+                            CreateIceCrystalCluster(biomesRoot, $"IceCluster_{idx++}", new Vector3(x, y, z), scale, litShader, rng);
+                        else if (variant < 76)
+                        {
+                            if (!TrySpawnEnvPrefab(biomesRoot, snowTrees, rng, $"SnowPine_{idx++}", new Vector3(x, y, z), scale))
+                                CreateSnowPineTree(biomesRoot, $"SnowPine_{idx++}", new Vector3(x, y, z), scale, litShader);
+                        }
+                        else
+                            CreateBoulderCluster(biomesRoot, $"FrostBoulders_{idx++}", new Vector3(x, y, z), scale, new Color(0.32f, 0.36f, 0.42f), new Color(0.86f, 0.93f, 0.99f), litShader, rng);
                     }
                     else if (z < -110f)
                     {
-                        float h = 4f + (float)rng.NextDouble() * 11f;
-                        CreateLitBox(biomesRoot, $"DesertObelisk_{idx++}", new Vector3(x, y + h * 0.45f, z),
-                            new Vector3(2.4f, h, 2.4f), new Color(0.44f, 0.30f, 0.18f), litShader);
+                        if (variant < 34)
+                            CreateRuinedSandstonePillar(biomesRoot, $"DesertRuin_{idx++}", new Vector3(x, y, z), scale, litShader, rng);
+                        else if (variant < 75)
+                        {
+                            if (!TrySpawnEnvPrefab(biomesRoot, desertRocks, rng, $"DesertRock_{idx++}", new Vector3(x, y, z), scale * 1.4f))
+                                CreateBoulderCluster(biomesRoot, $"DesertRocks_{idx++}", new Vector3(x, y, z), scale, new Color(0.46f, 0.32f, 0.20f), new Color(0.58f, 0.42f, 0.24f), litShader, rng);
+                        }
+                        else
+                            CreateDesertCactusOrDeadTree(biomesRoot, $"DesertFlora_{idx++}", new Vector3(x, y, z), scale, litShader, variant < 88);
                     }
                     else if (x < -45f)
                     {
-                        float h = 4.5f + (float)rng.NextDouble() * 12f;
-                        CreateLitBox(biomesRoot, $"VolcanicSpire_{idx++}", new Vector3(x, y + h * 0.45f, z),
-                            new Vector3(3.2f, h, 2.8f), new Color(0.14f, 0.08f, 0.08f), litShader, new Color(1.0f, 0.25f, 0.05f) * 0.65f);
+                        if (variant < 42)
+                            CreateBasaltSpireCluster(biomesRoot, $"BasaltCluster_{idx++}", new Vector3(x, y, z), scale, litShader, rng);
+                        else if (variant < 78)
+                        {
+                            if (!TrySpawnEnvPrefab(biomesRoot, volcanicRocks, rng, $"VolcanicRock_{idx++}", new Vector3(x, y, z), scale * 1.5f))
+                                CreateDesertCactusOrDeadTree(biomesRoot, $"CharredTree_{idx++}", new Vector3(x, y, z), scale * 1.15f, litShader, isCactus: false, isCharred: true);
+                        }
+                        else
+                            CreateBoulderCluster(biomesRoot, $"VolcanicRocks_{idx++}", new Vector3(x, y, z), scale, new Color(0.14f, 0.10f, 0.10f), new Color(0.28f, 0.14f, 0.08f), litShader, rng);
                     }
                     else if (x > 45f)
                     {
-                        CreateAncientTree(biomesRoot, $"ForestTree_{idx++}", new Vector3(x, y, z), 1.0f + (float)rng.NextDouble() * 1.2f, litShader);
+                        if (variant < 55)
+                        {
+                            if (!TrySpawnEnvPrefab(biomesRoot, forestTrees, rng, $"ForestTree_{idx++}", new Vector3(x, y, z), scale * 1.1f))
+                                CreateAncientTree(biomesRoot, $"ForestTree_{idx++}", new Vector3(x, y, z), scale * 1.15f, litShader);
+                        }
+                        else if (variant < 80)
+                            CreateBambooCluster(biomesRoot, $"BambooGrove_{idx++}", new Vector3(x, y, z), scale, litShader, rng);
+                        else
+                        {
+                            if (!TrySpawnEnvPrefab(biomesRoot, mossRocks, rng, $"ForestDetail_{idx++}", new Vector3(x, y, z), scale * 1.3f))
+                                CreateBoulderCluster(biomesRoot, $"MossBoulders_{idx++}", new Vector3(x, y, z), scale, new Color(0.28f, 0.28f, 0.26f), new Color(0.20f, 0.36f, 0.18f), litShader, rng);
+                        }
+                    }
+                    else if (distFromVillage > 48f && variant < 35)
+                    {
+                        if (!TrySpawnEnvPrefab(biomesRoot, mossRocks, rng, $"WildernessRock_{idx++}", new Vector3(x, y, z), scale * 1.2f))
+                            CreateBoulderCluster(biomesRoot, $"WildernessRocks_{idx++}", new Vector3(x, y, z), scale * 0.9f, new Color(0.32f, 0.29f, 0.25f), new Color(0.26f, 0.30f, 0.20f), litShader, rng);
                     }
                 }
             }
 
-            CreateAncientTree(biomesRoot, "VillageTree_1", new Vector3(-22f, SampleTerrainY(terrain, -22f, 16f), 16f), 1.1f, litShader);
-            CreateAncientTree(biomesRoot, "VillageTree_2", new Vector3(22f, SampleTerrainY(terrain, 22f, 15f), 15f), 1.0f, litShader);
-            CreateAncientTree(biomesRoot, "VillageTree_3", new Vector3(-24f, SampleTerrainY(terrain, -24f, -16f), -16f), 1.2f, litShader);
+            if (!TrySpawnEnvPrefab(biomesRoot, forestTrees, rng, "VillageTree_1", new Vector3(-22f, SampleTerrainY(terrain, -22f, 16f), 16f), 1.0f))
+                CreateAncientTree(biomesRoot, "VillageTree_1", new Vector3(-22f, SampleTerrainY(terrain, -22f, 16f), 16f), 1.1f, litShader);
+            if (!TrySpawnEnvPrefab(biomesRoot, forestTrees, rng, "VillageTree_2", new Vector3(22f, SampleTerrainY(terrain, 22f, 15f), 15f), 0.95f))
+                CreateAncientTree(biomesRoot, "VillageTree_2", new Vector3(22f, SampleTerrainY(terrain, 22f, 15f), 15f), 1.0f, litShader);
+            if (!TrySpawnEnvPrefab(biomesRoot, forestTrees, rng, "VillageTree_3", new Vector3(-24f, SampleTerrainY(terrain, -24f, -16f), -16f), 1.1f))
+                CreateAncientTree(biomesRoot, "VillageTree_3", new Vector3(-24f, SampleTerrainY(terrain, -24f, -16f), -16f), 1.2f, litShader);
         }
 
         private static void BuildBeidouBiomes(Transform parent, Terrain terrain, Shader litShader)
         {
             var root = new GameObject("Beidou_Biomes").transform;
             root.SetParent(parent, false);
-            CreateWaterSurface(root, "Beidou_StarWaterPool", new Vector3(68f, 1.2f, 72f), new Vector2(85f, 75f), litShader, isFrozen: false);
+            var rocks = LoadEnvPrefabs(
+                "Assets/Ancraite/LimestoneRocks/URP/Prefabs/SM_RockV6.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_A_01.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_C_01.prefab");
+            CreateWaterSurface(root, "Beidou_StarWaterPool", new Vector3(68f, 1.45f, 72f), new Vector2(60f, 54f), litShader, isFrozen: false);
             BuildAmbientParticles(root, new Vector3(68f, 3f, 72f), new Color(0.45f, 0.78f, 1.0f, 0.55f), new Vector3(260f, 14f, 260f));
             CreateManualPickup(root, "Pickup_Manual_LuanGu_Beidou", new Vector3(68f, 2.8f, 72f),
                 CultivationPathType.LuanGu, "item_manual_luangu", "《亂古法・搬血古經》", new Color(0.95f, 0.75f, 0.25f), litShader);
@@ -489,9 +628,18 @@ namespace ShroudedRuins.View.Editor
                     if (Vector2.Distance(new Vector2(x, z), Vector2.zero) < 34f) continue;
                     if (Vector2.Distance(new Vector2(x, z), new Vector2(68f, 72f)) < 46f) continue;
                     float y = SampleTerrainY(terrain, x, z);
-                    float h = 5f + (float)rng.NextDouble() * 14f;
-                    CreateLitBox(root, $"Beidou_AbyssMonolith_{idx++}", new Vector3(x, y + h * 0.45f, z),
-                        new Vector3(2.8f, h, 2.8f), new Color(0.14f, 0.16f, 0.26f), litShader, new Color(0.32f, 0.58f, 0.95f) * 0.5f);
+                    int rChoice = rng.Next(100);
+                    if (rChoice < 45)
+                    {
+                        CreateStarCrystalCluster(root, $"Beidou_StarCrystal_{idx++}", new Vector3(x, y, z), 0.9f + (float)rng.NextDouble() * 0.8f, litShader, rng);
+                    }
+                    else if (rChoice < 80 && TrySpawnEnvPrefab(root, rocks, rng, $"Beidou_Rock_{idx++}", new Vector3(x, y, z), 1.4f + (float)rng.NextDouble() * 1.6f))
+                    {
+                    }
+                    else
+                    {
+                        CreateBoulderCluster(root, $"Beidou_AbyssRocks_{idx++}", new Vector3(x, y, z), 1.0f + (float)rng.NextDouble() * 0.7f, new Color(0.12f, 0.14f, 0.24f), new Color(0.24f, 0.38f, 0.68f), litShader, rng);
+                    }
                 }
             }
         }
@@ -500,7 +648,11 @@ namespace ShroudedRuins.View.Editor
         {
             var root = new GameObject("Kunlun_Biomes").transform;
             root.SetParent(parent, false);
-            CreateLavaSurface(root, "Kunlun_LavaFissure", new Vector3(-75f, 1.2f, 65f), new Vector2(78f, 110f), litShader, yaw: -24f, tickDamage: 16f);
+            var rocks = LoadEnvPrefabs(
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_B_01.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_Overgrown_C.prefab",
+                "Assets/Ancraite/LimestoneRocks/URP/Prefabs/SM_RockV6.prefab");
+            CreateLavaSurface(root, "Kunlun_LavaFissure", new Vector3(-75f, 1.45f, 65f), new Vector2(44f, 82f), litShader, yaw: -24f, tickDamage: 16f);
             BuildAmbientParticles(root, new Vector3(-75f, 4f, 65f), new Color(1.0f, 0.35f, 0.12f, 0.65f), new Vector3(260f, 14f, 260f));
             CreateManualPickup(root, "Pickup_Manual_MiJing_Kunlun", new Vector3(55f, SampleTerrainY(terrain, 55f, 55f) + 1.2f, 55f),
                 CultivationPathType.MiJing, "item_manual_mijing", "《秘境法・輪海古經》", new Color(0.35f, 0.78f, 1.0f), litShader);
@@ -515,9 +667,18 @@ namespace ShroudedRuins.View.Editor
                     if (Vector2.Distance(new Vector2(x, z), Vector2.zero) < 34f) continue;
                     if (Vector2.Distance(new Vector2(x, z), new Vector2(-75f, 65f)) < 56f) continue;
                     float y = SampleTerrainY(terrain, x, z);
-                    float h = 5f + (float)rng.NextDouble() * 13f;
-                    CreateLitBox(root, $"Kunlun_JadePillar_{idx++}", new Vector3(x, y + h * 0.45f, z),
-                        new Vector3(2.5f, h, 2.5f), new Color(0.14f, 0.26f, 0.24f), litShader, new Color(0.28f, 0.85f, 0.65f) * 0.6f);
+                    int rChoice = rng.Next(100);
+                    if (rChoice < 45)
+                    {
+                        CreateJadeCluster(root, $"Kunlun_JadeCluster_{idx++}", new Vector3(x, y, z), 0.9f + (float)rng.NextDouble() * 0.8f, litShader, rng);
+                    }
+                    else if (rChoice < 80 && TrySpawnEnvPrefab(root, rocks, rng, $"Kunlun_Rock_{idx++}", new Vector3(x, y, z), 1.4f + (float)rng.NextDouble() * 1.6f))
+                    {
+                    }
+                    else
+                    {
+                        CreateBambooCluster(root, $"Kunlun_SpiritBamboo_{idx++}", new Vector3(x, y, z), 1.0f + (float)rng.NextDouble() * 0.6f, litShader, rng);
+                    }
                 }
             }
         }
@@ -615,9 +776,181 @@ namespace ShroudedRuins.View.Editor
             tree.transform.position = pos;
             tree.transform.localScale = Vector3.one * scale;
 
-            CreatePart(tree.transform, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 2.2f, 0f), new Vector3(0.55f, 2.2f, 0.55f), new Color(0.20f, 0.14f, 0.10f), litShader);
-            CreatePart(tree.transform, PrimitiveType.Sphere, "CanopyLower", new Vector3(0f, 4.2f, 0f), new Vector3(3.4f, 1.8f, 3.4f), new Color(0.12f, 0.28f, 0.14f), litShader);
-            CreatePart(tree.transform, PrimitiveType.Sphere, "CanopyUpper", new Vector3(0f, 5.4f, 0f), new Vector3(2.4f, 1.6f, 2.4f), new Color(0.15f, 0.34f, 0.16f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 2.4f, 0f), new Vector3(0.60f, 2.4f, 0.60f), new Color(0.20f, 0.14f, 0.10f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "CanopyLower", new Vector3(0f, 4.4f, 0f), new Vector3(3.8f, 1.9f, 3.8f), new Color(0.11f, 0.28f, 0.13f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "CanopySide", new Vector3(0.9f, 4.9f, 0.6f), new Vector3(2.5f, 1.5f, 2.5f), new Color(0.14f, 0.34f, 0.15f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "CanopyUpper", new Vector3(-0.4f, 5.8f, -0.3f), new Vector3(2.4f, 1.6f, 2.4f), new Color(0.16f, 0.37f, 0.17f), litShader);
+        }
+
+        private static void CreateBambooCluster(Transform parent, string name, Vector3 pos, float scale, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            int stalks = 4;
+            for (int i = 0; i < stalks; i++)
+            {
+                float ox = (float)(rng.NextDouble() - 0.5) * 1.6f;
+                float oz = (float)(rng.NextDouble() - 0.5) * 1.6f;
+                float h = 3.2f + (float)rng.NextDouble() * 2.4f;
+                var stalk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                stalk.name = $"Bamboo_{i}";
+                stalk.transform.SetParent(root.transform, false);
+                stalk.transform.localPosition = new Vector3(ox, h * 0.5f, oz);
+                stalk.transform.localRotation = Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 10f, 0f, (float)(rng.NextDouble() - 0.5) * 10f);
+                stalk.transform.localScale = new Vector3(0.18f, h * 0.5f, 0.18f);
+                ApplyMat(stalk.GetComponent<Renderer>(), new Color(0.18f, 0.44f, 0.18f), litShader);
+            }
+        }
+
+        private static void CreateBoulderCluster(Transform parent, string name, Vector3 pos, float scale, Color baseCol, Color topCol, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            for (int i = 0; i < 3; i++)
+            {
+                float ox = (float)(rng.NextDouble() - 0.5) * 2.2f;
+                float oz = (float)(rng.NextDouble() - 0.5) * 2.2f;
+                float sx = 1.4f + (float)rng.NextDouble() * 1.8f;
+                float sy = 0.9f + (float)rng.NextDouble() * 1.2f;
+                float sz = 1.4f + (float)rng.NextDouble() * 1.6f;
+                var rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                rock.name = $"Rock_{i}";
+                rock.transform.SetParent(root.transform, false);
+                rock.transform.localPosition = new Vector3(ox, sy * 0.32f, oz);
+                rock.transform.localRotation = Quaternion.Euler((float)rng.NextDouble() * 25f, (float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 25f);
+                rock.transform.localScale = new Vector3(sx, sy, sz);
+                ApplyMat(rock.GetComponent<Renderer>(), i == 0 ? topCol : baseCol, litShader);
+            }
+        }
+
+        private static void CreateSnowPineTree(Transform parent, string name, Vector3 pos, float scale, Shader litShader)
+        {
+            var tree = new GameObject(name);
+            tree.transform.SetParent(parent, false);
+            tree.transform.position = pos;
+            tree.transform.localScale = Vector3.one * scale;
+            CreatePart(tree.transform, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 1.8f, 0f), new Vector3(0.42f, 1.8f, 0.42f), new Color(0.18f, 0.13f, 0.10f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "Bough1", new Vector3(0f, 3.2f, 0f), new Vector3(3.2f, 1.1f, 3.2f), new Color(0.14f, 0.24f, 0.20f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "SnowCap1", new Vector3(0f, 3.55f, 0f), new Vector3(2.9f, 0.7f, 2.9f), new Color(0.88f, 0.94f, 1.0f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "Bough2", new Vector3(0f, 4.7f, 0f), new Vector3(2.2f, 1.0f, 2.2f), new Color(0.16f, 0.27f, 0.22f), litShader);
+            CreatePart(tree.transform, PrimitiveType.Sphere, "SnowCap2", new Vector3(0f, 5.05f, 0f), new Vector3(1.9f, 0.7f, 1.9f), new Color(0.92f, 0.96f, 1.0f), litShader);
+        }
+
+        private static void CreateIceCrystalCluster(Transform parent, string name, Vector3 pos, float scale, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            for (int i = 0; i < 3; i++)
+            {
+                float h = 3.5f + (float)rng.NextDouble() * 5.5f;
+                var shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                shard.name = $"IceShard_{i}";
+                shard.transform.SetParent(root.transform, false);
+                shard.transform.localPosition = new Vector3((i - 1) * 0.7f, h * 0.35f, (float)(rng.NextDouble() - 0.5) * 0.8f);
+                shard.transform.localRotation = Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 28f, (float)rng.NextDouble() * 90f, (float)(rng.NextDouble() - 0.5) * 28f);
+                shard.transform.localScale = new Vector3(0.95f, h, 0.95f);
+                ApplyTransparentMat(shard.GetComponent<Renderer>(), new Color(0.65f, 0.88f, 1.0f, 0.78f), litShader, new Color(0.35f, 0.72f, 1.0f) * 0.45f);
+            }
+        }
+
+        private static void CreateBasaltSpireCluster(Transform parent, string name, Vector3 pos, float scale, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            for (int i = 0; i < 3; i++)
+            {
+                float h = 3.2f + (float)rng.NextDouble() * 6.5f;
+                var spire = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                spire.name = $"Basalt_{i}";
+                spire.transform.SetParent(root.transform, false);
+                spire.transform.localPosition = new Vector3((i - 1) * 0.9f, h * 0.35f, (float)(rng.NextDouble() - 0.5) * 0.9f);
+                spire.transform.localRotation = Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 24f, (float)rng.NextDouble() * 180f, (float)(rng.NextDouble() - 0.5) * 24f);
+                spire.transform.localScale = new Vector3(1.1f, h * 0.5f, 1.1f);
+                ApplyMat(spire.GetComponent<Renderer>(), new Color(0.11f, 0.08f, 0.08f), litShader, i == 0 ? new Color(1.0f, 0.25f, 0.05f) * 0.55f : default);
+            }
+        }
+
+        private static void CreateRuinedSandstonePillar(Transform parent, string name, Vector3 pos, float scale, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            float h = 3.6f + (float)rng.NextDouble() * 4.5f;
+            var pillar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            pillar.name = "BrokenPillar";
+            pillar.transform.SetParent(root.transform, false);
+            pillar.transform.localPosition = new Vector3(0f, h * 0.4f, 0f);
+            pillar.transform.localRotation = Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 18f, 0f, (float)(rng.NextDouble() - 0.5) * 18f);
+            pillar.transform.localScale = new Vector3(1.4f, h * 0.5f, 1.4f);
+            ApplyMat(pillar.GetComponent<Renderer>(), new Color(0.50f, 0.36f, 0.22f), litShader);
+            CreatePart(root.transform, PrimitiveType.Cube, "RubbleBase", new Vector3(1.1f, 0.45f, 0.6f), new Vector3(1.8f, 0.9f, 1.4f), new Color(0.42f, 0.30f, 0.18f), litShader);
+        }
+
+        private static void CreateDesertCactusOrDeadTree(Transform parent, string name, Vector3 pos, float scale, Shader litShader, bool isCactus, bool isCharred = false)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            Color col = isCactus ? new Color(0.20f, 0.38f, 0.18f) : (isCharred ? new Color(0.08f, 0.06f, 0.06f) : new Color(0.32f, 0.24f, 0.16f));
+            CreatePart(root.transform, PrimitiveType.Cylinder, "Stem", new Vector3(0f, 1.5f, 0f), new Vector3(0.45f, 1.5f, 0.45f), col, litShader);
+            var armL = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            armL.transform.SetParent(root.transform, false);
+            armL.transform.localPosition = new Vector3(-0.55f, 1.9f, 0f);
+            armL.transform.localRotation = Quaternion.Euler(0f, 0f, 38f);
+            armL.transform.localScale = new Vector3(0.28f, 0.75f, 0.28f);
+            ApplyMat(armL.GetComponent<Renderer>(), col, litShader);
+            var armR = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            armR.transform.SetParent(root.transform, false);
+            armR.transform.localPosition = new Vector3(0.55f, 2.2f, 0f);
+            armR.transform.localRotation = Quaternion.Euler(0f, 0f, -35f);
+            armR.transform.localScale = new Vector3(0.26f, 0.65f, 0.26f);
+            ApplyMat(armR.GetComponent<Renderer>(), col, litShader);
+        }
+
+        private static void CreateStarCrystalCluster(Transform parent, string name, Vector3 pos, float scale, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            for (int i = 0; i < 3; i++)
+            {
+                float h = 3.5f + (float)rng.NextDouble() * 5.0f;
+                var shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                shard.transform.SetParent(root.transform, false);
+                shard.transform.localPosition = new Vector3((i - 1) * 0.75f, h * 0.35f, (float)(rng.NextDouble() - 0.5) * 0.7f);
+                shard.transform.localRotation = Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 26f, (float)rng.NextDouble() * 120f, (float)(rng.NextDouble() - 0.5) * 26f);
+                shard.transform.localScale = new Vector3(0.85f, h, 0.85f);
+                ApplyMat(shard.GetComponent<Renderer>(), new Color(0.16f, 0.22f, 0.42f), litShader, new Color(0.32f, 0.58f, 0.95f) * 0.65f);
+            }
+        }
+
+        private static void CreateJadeCluster(Transform parent, string name, Vector3 pos, float scale, Shader litShader, System.Random rng)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+            for (int i = 0; i < 3; i++)
+            {
+                float h = 3.2f + (float)rng.NextDouble() * 5.0f;
+                var jade = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                jade.transform.SetParent(root.transform, false);
+                jade.transform.localPosition = new Vector3((i - 1) * 0.75f, h * 0.35f, (float)(rng.NextDouble() - 0.5) * 0.7f);
+                jade.transform.localRotation = Quaternion.Euler((float)(rng.NextDouble() - 0.5) * 22f, (float)rng.NextDouble() * 90f, (float)(rng.NextDouble() - 0.5) * 22f);
+                jade.transform.localScale = new Vector3(0.95f, h * 0.5f, 0.95f);
+                ApplyMat(jade.GetComponent<Renderer>(), new Color(0.14f, 0.32f, 0.28f), litShader, new Color(0.28f, 0.85f, 0.65f) * 0.65f);
+            }
         }
 
         private static Terrain BuildSculptedTerrain(Transform parent, string eraKey, Color earthColA, Color earthColB)
@@ -644,10 +977,27 @@ namespace ShroudedRuins.View.Editor
 
                     float dist = Vector2.Distance(new Vector2(wx, wz), Vector2.zero);
                     float basinMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(24f, 55f, dist));
+                    float featureMask = 1f;
+                    float featureDepression = 0f;
+
+                    if (eraKey == "Beidou")
+                    {
+                        float poolDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(68f, 72f));
+                        featureMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(46f, 82f, poolDist));
+                        featureDepression = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 44f, poolDist))) * 0.024f;
+                    }
+                    else if (eraKey == "Kunlun")
+                    {
+                        float fissureDist = DistanceToSegment(new Vector2(wx, wz), new Vector2(-93f, 25f), new Vector2(-57f, 105f));
+                        featureMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(28f, 54f, fissureDist));
+                        featureDepression = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 28f, fissureDist))) * 0.024f;
+                    }
+
+                    float combinedMask = Mathf.Min(basinMask, featureMask);
                     float n1 = Mathf.PerlinNoise((wx + seedOffset) * 0.016f, (wz + seedOffset) * 0.016f);
                     float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(120f, 195f, dist));
 
-                    heights[z, x] = Mathf.Clamp01(0.020f + (n1 * 0.45f + edgeRim * 0.55f) * basinMask);
+                    heights[z, x] = Mathf.Clamp01(0.032f + (n1 * 0.45f + edgeRim * 0.55f) * combinedMask - featureDepression);
                 }
             }
             heights = SmoothHeightmap(heights, res, passes: 2);
@@ -705,18 +1055,106 @@ namespace ShroudedRuins.View.Editor
             return anchor;
         }
 
+        private static float SeamlessFbm(float u, float v, float baseFreq, int octaves, float seed)
+        {
+            float sum = 0f;
+            float amp = 0.5f;
+            float norm = 0f;
+            float freq = baseFreq;
+            for (int o = 0; o < octaves; o++)
+            {
+                // 4D torus-mapped Perlin approximation via seamless 2D blend
+                float n00 = Mathf.PerlinNoise(u * freq + seed, v * freq + seed);
+                float n10 = Mathf.PerlinNoise((u - 1f) * freq + seed, v * freq + seed);
+                float n01 = Mathf.PerlinNoise(u * freq + seed, (v - 1f) * freq + seed);
+                float n11 = Mathf.PerlinNoise((u - 1f) * freq + seed, (v - 1f) * freq + seed);
+                float nx0 = Mathf.Lerp(n00, n10, u);
+                float nx1 = Mathf.Lerp(n01, n11, u);
+                sum += Mathf.Lerp(nx0, nx1, v) * amp;
+                norm += amp;
+                amp *= 0.5f;
+                freq *= 2f;
+                seed += 37.3f;
+            }
+            return sum / norm;
+        }
+
+        private static Texture2D CreateSeamlessSnowTexture(string name, int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            Color deepShadow = new Color(0.72f, 0.82f, 0.92f);
+            Color midSnow = new Color(0.89f, 0.94f, 0.98f);
+            Color crestWhite = new Color(0.98f, 0.99f, 1.0f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size;
+                    float drift = SeamlessFbm(u, v + SeamlessFbm(u, v, 3f, 2, 11f) * 0.12f, 5f, 4, 23f);
+                    float grain = SeamlessFbm(u, v, 24f, 2, 91f);
+                    float t = Mathf.Clamp01(drift * 0.8f + grain * 0.2f);
+                    Color c = t < 0.45f
+                        ? Color.Lerp(deepShadow, midSnow, t / 0.45f)
+                        : Color.Lerp(midSnow, crestWhite, (t - 0.45f) / 0.55f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.Apply();
+            AssetDatabase.CreateAsset(tex, $"{GeneratedDir}/{name}.asset");
+            return tex;
+        }
+
+        private static Texture2D CreateSeamlessVolcanicTexture(string name, int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            Color ashDark = new Color(0.08f, 0.07f, 0.07f);
+            Color basaltMid = new Color(0.18f, 0.15f, 0.14f);
+            Color cinderDust = new Color(0.26f, 0.20f, 0.17f);
+            Color emberCrack = new Color(0.45f, 0.13f, 0.04f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = y / (float)size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = x / (float)size;
+                    float baseNoise = SeamlessFbm(u, v, 6f, 4, 41f);
+                    float grit = SeamlessFbm(u, v, 28f, 2, 107f);
+                    float ridge = 1f - Mathf.Abs(SeamlessFbm(u, v, 8f, 3, 73f) * 2f - 1f);
+                    float crackMask = Mathf.SmoothStep(0.86f, 0.97f, ridge);
+
+                    Color rockCol = baseNoise < 0.55f
+                        ? Color.Lerp(ashDark, basaltMid, baseNoise / 0.55f)
+                        : Color.Lerp(basaltMid, cinderDust, (baseNoise - 0.55f) / 0.45f);
+                    rockCol = Color.Lerp(rockCol, ashDark, (1f - grit) * 0.25f);
+                    Color finalCol = Color.Lerp(rockCol, emberCrack, crackMask * 0.72f);
+                    tex.SetPixel(x, y, finalCol);
+                }
+            }
+            tex.wrapMode = TextureWrapMode.Repeat;
+            tex.Apply();
+            AssetDatabase.CreateAsset(tex, $"{GeneratedDir}/{name}.asset");
+            return tex;
+        }
+
         private static Texture2D CreateNoiseTexture(string name, Color colA, Color colB, float scale)
         {
             const int size = 128;
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
             for (int y = 0; y < size; y++)
             {
+                float v = y / (float)size;
                 for (int x = 0; x < size; x++)
                 {
-                    float n = Mathf.PerlinNoise(x / (float)size * scale, y / (float)size * scale);
+                    float u = x / (float)size;
+                    float n = SeamlessFbm(u, v, Mathf.Max(2f, Mathf.Round(scale * 0.4f)), 3, 17f);
                     tex.SetPixel(x, y, Color.Lerp(colA, colB, n));
                 }
             }
+            tex.wrapMode = TextureWrapMode.Repeat;
             tex.Apply();
             AssetDatabase.CreateAsset(tex, $"{GeneratedDir}/{name}.asset");
             return tex;

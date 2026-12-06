@@ -157,6 +157,9 @@ namespace ShroudedRuins.View.Editor
         private static readonly string[] ExternalRootKeywords =
         {
             "Assets/_Project/Art",
+            "TerrainSampleAssets",
+            "Ancraite",
+            "FreeDragons",
             "FreeGameVFX",
             "Free Game VFX",
             "Cartoon FX",
@@ -214,15 +217,39 @@ namespace ShroudedRuins.View.Editor
                     EditorUtility.SetDirty(mat);
                     upgraded++;
                 }
-                else if (shaderName == "Standard" || shaderName == "Standard (Specular setup)" || shaderName.Contains("Legacy"))
+                else if (shaderName == "Standard" ||
+                         shaderName == "Standard (Specular setup)" ||
+                         shaderName.Contains("Legacy") ||
+                         shaderName.StartsWith("HDRP/", StringComparison.OrdinalIgnoreCase) ||
+                         shaderName.Contains("SpeedTree", StringComparison.OrdinalIgnoreCase) ||
+                         (path.Contains("TerrainSampleAssets", StringComparison.OrdinalIgnoreCase) && !shaderName.StartsWith("Universal Render Pipeline/", StringComparison.Ordinal)))
                 {
-                    Texture mainTex = mat.HasProperty("_MainTex") ? mat.GetTexture("_MainTex") : null;
-                    Texture bumpMap = mat.HasProperty("_BumpMap") ? mat.GetTexture("_BumpMap") : null;
-                    Color col = mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white;
+                    Texture mainTex = mat.HasProperty("_BaseColorMap") ? mat.GetTexture("_BaseColorMap")
+                                    : (mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap")
+                                    : (mat.HasProperty("_MainTex") ? mat.GetTexture("_MainTex") : null));
+                    Texture bumpMap = mat.HasProperty("_NormalMap") ? mat.GetTexture("_NormalMap")
+                                    : (mat.HasProperty("_BumpMap") ? mat.GetTexture("_BumpMap") : null);
+                    Color col = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor")
+                              : (mat.HasProperty("_Color") ? mat.GetColor("_Color") : Color.white);
+                    bool isFoliage = path.Contains("Leaf", StringComparison.OrdinalIgnoreCase) ||
+                                     path.Contains("Foliage", StringComparison.OrdinalIgnoreCase) ||
+                                     path.Contains("Fern", StringComparison.OrdinalIgnoreCase) ||
+                                     path.Contains("Grass", StringComparison.OrdinalIgnoreCase) ||
+                                     path.Contains("Bush", StringComparison.OrdinalIgnoreCase) ||
+                                     path.Contains("Heather", StringComparison.OrdinalIgnoreCase) ||
+                                     path.Contains("Needle", StringComparison.OrdinalIgnoreCase);
+
                     mat.shader = urpLit;
                     if (mainTex != null && mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", mainTex);
                     if (bumpMap != null && mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", bumpMap);
                     if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+                    if (isFoliage)
+                    {
+                        if (mat.HasProperty("_AlphaClip")) mat.SetFloat("_AlphaClip", 1f);
+                        if (mat.HasProperty("_Cutoff")) mat.SetFloat("_Cutoff", 0.35f);
+                        mat.EnableKeyword("_ALPHATEST_ON");
+                        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f); // Double-sided leaves
+                    }
                     EditorUtility.SetDirty(mat);
                     upgraded++;
                 }
@@ -332,6 +359,7 @@ namespace ShroudedRuins.View.Editor
                 p.Contains("Quaternius", StringComparison.OrdinalIgnoreCase) ||
                 p.Contains("RPG Monster", StringComparison.OrdinalIgnoreCase) ||
                 p.Contains("Rock Golem", StringComparison.OrdinalIgnoreCase) ||
+                p.Contains("FreeDragons", StringComparison.OrdinalIgnoreCase) ||
                 p.Contains("Ultimate Monsters", StringComparison.OrdinalIgnoreCase));
             return results;
         }
