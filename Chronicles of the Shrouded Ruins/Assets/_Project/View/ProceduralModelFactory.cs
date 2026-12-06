@@ -662,7 +662,7 @@ namespace ShroudedRuins.View
                 else if (t.Find("Robe") != null)
                 {
                     DisableLegacyParts(t, "Robe", "Head");
-                    HumanoidStyle style = actor.NpcId switch
+                    HumanoidStyle style = actor.NpcKey switch
                     {
                         "npc_shiyunfeng" => HumanoidStyle.ElderBambooHat,
                         "npc_shilinhu" => HumanoidStyle.HunterBronze,
