@@ -437,10 +437,35 @@ namespace ShroudedRuins.View
             root.transform.localPosition = new Vector3(0f, -0.95f, 0f);
 
             Color bodyColor = Color.Lerp(new Color(0.24f, 0.16f, 0.14f), new Color(0.52f, 0.14f, 0.20f), Mathf.Clamp01(realmLevel / 10f));
+            Color eyeGlow = new Color(1.0f, 0.24f, 0.12f) * 3.0f;
+            if (!string.IsNullOrEmpty(beastName))
+            {
+                if (beastName.Contains("雪") || beastName.Contains("冰"))
+                {
+                    bodyColor = new Color(0.76f, 0.86f, 0.94f);
+                    eyeGlow = new Color(0.35f, 0.85f, 1.0f) * 3.0f;
+                }
+                else if (beastName.Contains("熔岩") || beastName.Contains("赤焰") || beastName.Contains("火山"))
+                {
+                    bodyColor = new Color(0.28f, 0.10f, 0.08f);
+                    eyeGlow = new Color(1.0f, 0.35f, 0.05f) * 3.2f;
+                }
+                else if (beastName.Contains("靈湖") || beastName.Contains("青鱗") || beastName.Contains("蒼林"))
+                {
+                    bodyColor = new Color(0.14f, 0.34f, 0.26f);
+                    eyeGlow = new Color(0.35f, 0.95f, 0.72f) * 2.8f;
+                }
+                else if (beastName.Contains("荒漠") || beastName.Contains("沙海"))
+                {
+                    bodyColor = new Color(0.48f, 0.34f, 0.20f);
+                    eyeGlow = new Color(1.0f, 0.72f, 0.22f) * 2.8f;
+                }
+            }
+            if (archetype == BeastArchetype.RuneStoneGolem && !beastName.Contains("荒漠"))
+            {
+                eyeGlow = new Color(0.30f, 0.85f, 1.0f) * 3.0f;
+            }
             Color boneColor = new Color(0.86f, 0.80f, 0.68f);
-            Color eyeGlow = archetype == BeastArchetype.RuneStoneGolem
-                ? new Color(0.30f, 0.85f, 1.0f) * 3.0f
-                : new Color(1.0f, 0.24f, 0.12f) * 3.0f;
 
             var bodyPivot = CreatePivot(root.transform, "BeastBody", new Vector3(0f, 0.95f, 0f));
 
@@ -557,7 +582,7 @@ namespace ShroudedRuins.View
             {
                 if (beastName.Contains("翼") || beastName.Contains("禽") || beastName.Contains("鳳") || beastName.Contains("鵬"))
                     return BeastArchetype.WingedChimera;
-                if (beastName.Contains("傀儡") || beastName.Contains("石") || beastName.Contains("魔猿"))
+                if (beastName.Contains("傀儡") || beastName.Contains("石") || beastName.Contains("魔猿") || beastName.Contains("鐵猿") || beastName.Contains("雪猿"))
                     return BeastArchetype.RuneStoneGolem;
             }
             return realmLevel >= 8 ? BeastArchetype.RuneStoneGolem : BeastArchetype.FangedQuadruped;

@@ -171,20 +171,35 @@ namespace ShroudedRuins.Engine
             {
                 _cultivationSystem.TrainSamsaraTechnique(0.25f);
             }
+
+            // 1 / 2 / 3 = Switch between unlocked cultivation paths (must pick up other worlds' manuals first)
+            if (GameRuntimeContext.Instance != null)
+            {
+                if (Keyboard.current.digit1Key.wasPressedThisFrame) TrySelectPath(CultivationPathType.LuanGu, "亂古法");
+                if (Keyboard.current.digit2Key.wasPressedThisFrame) TrySelectPath(CultivationPathType.MiJing, "秘境法");
+                if (Keyboard.current.digit3Key.wasPressedThisFrame) TrySelectPath(CultivationPathType.JinHua, "進化路");
+            }
+        }
+
+        private void TrySelectPath(CultivationPathType path, string label)
+        {
+            var store = GameRuntimeContext.Instance?.StateStore;
+            if (store == null) return;
+            if (!store.SelectCultivationPath(path))
+            {
+                Debug.Log($"[Cultivation] 尚未拾取對應世界的【{label}】功法，無法修習！");
+            }
+            else
+            {
+                Debug.Log($"[Cultivation] 已切換當前修煉功法為【{label}】");
+            }
         }
 
         public CultivationPathType GetActiveEraPath()
         {
             var ctx = GameRuntimeContext.Instance;
             if (ctx == null) return CultivationPathType.LuanGu;
-
-            return ctx.StateStore.Snapshot.CurrentEra switch
-            {
-                EraRealm.DaHuang => CultivationPathType.LuanGu,
-                EraRealm.Beidou => CultivationPathType.MiJing,
-                EraRealm.Kunlun => CultivationPathType.JinHua,
-                _ => CultivationPathType.LuanGu
-            };
+            return ctx.StateStore.Snapshot.SelectedCultivationPath;
         }
 
         private CultivationPathSO GetPathSO(CultivationPathType path)

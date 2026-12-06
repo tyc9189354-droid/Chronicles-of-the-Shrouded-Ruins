@@ -58,6 +58,7 @@ namespace ShroudedRuins.Systems
             float lifespan = _activeOrigin != null ? _activeOrigin.BaseLifespanYears : 100f;
 
             _stateStore.SetIdentity(originId, constId, era, string.Empty, lifespan);
+            _stateStore.ResetUnlockedPathsToEra(era);
         }
 
         public void TickLifespan()

@@ -97,4 +97,11 @@ namespace ShroudedRuins.Core
         public EntityId EntityId;
         public int NewRealmLevel;
     }
+
+    public struct CultivationManualUnlockedEvent : IGameEvent
+    {
+        public CultivationPathType Path;
+        public string ManualId;
+        public string DisplayName;
+    }
 }

@@ -86,46 +86,49 @@ namespace ShroudedRuins.View.Editor
 
             // 3. Three Separate Era Worlds + River of Time Dimension (each at local origin, toggled by WorldSceneStreamer)
             var daHuangRoot = new GameObject("WorldRoot_DaHuang");
-            BuildDaHuangTerrain(daHuangRoot.transform, new Color(0.19f, 0.16f, 0.12f), new Color(0.28f, 0.23f, 0.16f));
-            BuildAmbientParticles(daHuangRoot.transform, new Vector3(0f, 8f, 40f), new Color(0.95f, 0.80f, 0.40f, 0.55f), new Vector3(700f, 24f, 700f));
-            var daHuangAnchor = BuildDaHuangZone(daHuangRoot.transform, Vector3.zero, litShader);
+            Terrain daHuangTerrain = BuildDaHuangTerrain(daHuangRoot.transform, new Color(0.19f, 0.16f, 0.12f), new Color(0.28f, 0.23f, 0.16f));
+            float daHuangFloorY = SampleTerrainY(daHuangTerrain, 0f, 0f);
+            BuildAmbientParticles(daHuangRoot.transform, new Vector3(0f, daHuangFloorY + 8f, 40f), new Color(0.95f, 0.80f, 0.40f, 0.55f), new Vector3(700f, 24f, 700f));
+            var daHuangAnchor = BuildDaHuangZone(daHuangRoot.transform, new Vector3(0f, daHuangFloorY, 0f), litShader, daHuangTerrain);
 
             // Canonical Stone Village (石村) NPCs from Perfect World
-            CreateLiuShenNpc(daHuangRoot.transform, new Vector3(0f, 0.4f, 14f), litShader);
+            CreateLiuShenNpc(daHuangRoot.transform, new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 14f), 14f), litShader);
             BuildDaHuangBiomes(daHuangRoot.transform, litShader);
-            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiYunfeng", new Vector3(-7f, 0.4f, 7f), new Color(0.72f, 0.68f, 0.58f),
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiYunfeng", new Vector3(-7f, SampleTerrainY(daHuangTerrain, -7f, 7f), 7f), new Color(0.72f, 0.68f, 0.58f),
                 "npc_shiyunfeng", "老族長・石雲峰", "孩子，村外大荒太古遺種橫行，切記量力而行、守住石村傳承！", litShader, realmLevel: 5);
-            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiLinhu", new Vector3(5.5f, 0.4f, 26f), new Color(0.78f, 0.42f, 0.24f),
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiLinhu", new Vector3(5.5f, SampleTerrainY(daHuangTerrain, 5.5f, 26f), 26f), new Color(0.78f, 0.42f, 0.24f),
                 "npc_shilinhu", "狩獵隊長・石林虎", "狩獵隊正要出村獵殺凶獸，可要隨我們同往大荒深處歷練？", litShader, scaleMult: 1.15f, realmLevel: 6);
-            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiHao", new Vector3(-4.5f, 0.4f, 4.5f), new Color(0.95f, 0.78f, 0.28f),
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiHao", new Vector3(-4.5f, SampleTerrainY(daHuangTerrain, -4.5f, 4.5f), 4.5f), new Color(0.95f, 0.78f, 0.28f),
                 "npc_shihao", "少年石昊（小不點）", "石村之外大荒凶險，先喝一碗獸奶再與我一同狩獵太古遺種吧！", litShader, scaleMult: 0.82f, realmLevel: 4);
-            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ErMeng", new Vector3(6.5f, 0.4f, 5f), new Color(0.65f, 0.52f, 0.35f),
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ErMeng", new Vector3(6.5f, SampleTerrainY(daHuangTerrain, 6.5f, 5f), 5f), new Color(0.65f, 0.52f, 0.35f),
                 "npc_ermeng", "石村・二猛", "等我們修成搬血境極境，也要走出大荒看看外面的浩瀚天地！", litShader, scaleMult: 0.90f, realmLevel: 2);
-            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiFeijiao", new Vector3(11f, 0.4f, -3f), new Color(0.58f, 0.45f, 0.32f),
+            CreateCultivatorNpc(daHuangRoot.transform, "NPC_ShiFeijiao", new Vector3(11f, SampleTerrainY(daHuangTerrain, 11f, -3f), -3f), new Color(0.58f, 0.45f, 0.32f),
                 "npc_shifeijiao", "石村・石飛蛟", "這是村裡熬煉凶獸精血的青銅古鼎，洗禮肉身最為重要。", litShader, realmLevel: 4);
 
             // Wild Beasts outside Stone Village in the Great Wilderness hunting grounds + Dynamic Spawner
             daHuangRoot.AddComponent<WildBeastSpawner>();
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_CrimsonFlame", new Vector3(0f, 1.0f, 56f), litShader, realmLevel: 2);
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_WildWolf", new Vector3(28f, 1.0f, 78f), litShader, realmLevel: 4);
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_IronOx", new Vector3(-34f, 1.0f, 82f), litShader, realmLevel: 6);
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_AncientRemnant", new Vector3(0f, 1.0f, 125f), litShader, realmLevel: 10);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_CrimsonFlame", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 56f) + 1.0f, 56f), litShader, realmLevel: 2);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_WildWolf", new Vector3(28f, SampleTerrainY(daHuangTerrain, 28f, 78f) + 1.0f, 78f), litShader, realmLevel: 4);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_IronOx", new Vector3(-34f, SampleTerrainY(daHuangTerrain, -34f, 82f) + 1.0f, 82f), litShader, realmLevel: 6);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_AncientRemnant", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 125f) + 1.0f, 125f), litShader, realmLevel: 10);
 
             var beidouRoot = new GameObject("WorldRoot_Beidou");
-            BuildSculptedTerrain(beidouRoot.transform, "Beidou", new Color(0.08f, 0.10f, 0.18f), new Color(0.14f, 0.16f, 0.26f));
-            BuildAmbientParticles(beidouRoot.transform, new Vector3(0f, 6f, 0f), new Color(0.45f, 0.72f, 1.0f, 0.55f), new Vector3(320f, 18f, 320f));
-            var beidouAnchor = BuildBeidouZone(beidouRoot.transform, Vector3.zero, litShader);
+            Terrain beidouTerrain = BuildSculptedTerrain(beidouRoot.transform, "Beidou", new Color(0.08f, 0.10f, 0.18f), new Color(0.14f, 0.16f, 0.26f));
+            float beidouFloorY = SampleTerrainY(beidouTerrain, 0f, 0f);
+            BuildAmbientParticles(beidouRoot.transform, new Vector3(0f, beidouFloorY + 6f, 0f), new Color(0.45f, 0.72f, 1.0f, 0.55f), new Vector3(320f, 18f, 320f));
+            var beidouAnchor = BuildBeidouZone(beidouRoot.transform, new Vector3(0f, beidouFloorY, 0f), litShader);
             BuildBeidouBiomes(beidouRoot.transform, litShader);
-            CreateCultivatorNpc(beidouRoot.transform, "NPC_YeFan", new Vector3(4.5f, 0f, 4.5f), new Color(0.30f, 0.62f, 0.98f),
+            CreateCultivatorNpc(beidouRoot.transform, "NPC_YeFan", new Vector3(4.5f, SampleTerrainY(beidouTerrain, 4.5f, 4.5f), 4.5f), new Color(0.30f, 0.62f, 0.98f),
                 "npc_yefan", "葉凡（荒古聖體）", "九龍拉棺而來，這北斗星域的荒古禁地深不可測……", litShader);
             beidouRoot.SetActive(false);
 
             var kunlunRoot = new GameObject("WorldRoot_Kunlun");
-            BuildSculptedTerrain(kunlunRoot.transform, "Kunlun", new Color(0.08f, 0.15f, 0.14f), new Color(0.12f, 0.24f, 0.22f));
-            BuildAmbientParticles(kunlunRoot.transform, new Vector3(0f, 6f, 0f), new Color(0.35f, 0.90f, 0.72f, 0.55f), new Vector3(320f, 18f, 320f));
-            var kunlunAnchor = BuildKunlunZone(kunlunRoot.transform, Vector3.zero, litShader);
+            Terrain kunlunTerrain = BuildSculptedTerrain(kunlunRoot.transform, "Kunlun", new Color(0.08f, 0.15f, 0.14f), new Color(0.12f, 0.24f, 0.22f));
+            float kunlunFloorY = SampleTerrainY(kunlunTerrain, 0f, 0f);
+            BuildAmbientParticles(kunlunRoot.transform, new Vector3(0f, kunlunFloorY + 6f, 0f), new Color(0.35f, 0.90f, 0.72f, 0.55f), new Vector3(320f, 18f, 320f));
+            var kunlunAnchor = BuildKunlunZone(kunlunRoot.transform, new Vector3(0f, kunlunFloorY, 0f), litShader);
             BuildKunlunBiomes(kunlunRoot.transform, litShader);
-            CreateCultivatorNpc(kunlunRoot.transform, "NPC_ChuFeng", new Vector3(-4.5f, 0f, 4.5f), new Color(0.28f, 0.85f, 0.65f),
+            CreateCultivatorNpc(kunlunRoot.transform, "NPC_ChuFeng", new Vector3(-4.5f, SampleTerrainY(kunlunTerrain, -4.5f, 4.5f), 4.5f), new Color(0.28f, 0.85f, 0.65f),
                 "npc_chufeng", "楚風（場域宗師）", "崑崙山場域異動，小心腳下隨時浮現的古陣紋！", litShader);
             kunlunRoot.SetActive(false);
 
@@ -144,7 +147,7 @@ namespace ShroudedRuins.View.Editor
             SetSerializedField(streamer, "combatLoop", combatLoop);
 
             // 6. Layered Player Cultivator
-            var player = BuildPlayerCultivator(new Vector3(0f, 0.5f, 0f), litShader, out var playerTag, out var motor, out var inputAdapter);
+            var player = BuildPlayerCultivator(new Vector3(0f, daHuangFloorY + 0.5f, 0f), litShader, out var playerTag, out var motor, out var inputAdapter);
 
             // 7. Camera with URP PostProcessing
             Camera mainCam = Camera.main;
@@ -214,7 +217,12 @@ namespace ShroudedRuins.View.Editor
             if (profile != null) volume.sharedProfile = profile;
         }
 
-        private static void BuildDaHuangTerrain(Transform parent, Color earthColA, Color earthColB)
+        private static float SampleTerrainY(Terrain terrain, float x, float z)
+        {
+            return terrain != null ? terrain.SampleHeight(new Vector3(x, 0f, z)) + terrain.transform.position.y : 0f;
+        }
+
+        private static Terrain BuildDaHuangTerrain(Transform parent, Color earthColA, Color earthColB)
         {
             const int res = 513;
             const float worldSize = 1200f;
@@ -320,14 +328,22 @@ namespace ShroudedRuins.View.Editor
                     float steepness = terrainData.GetSteepness(nx, ny);
                     float rockWeight = Mathf.Clamp01((steepness - 12f) / 20f);
 
-                    float grassZone = Mathf.Max(
-                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 52f, Vector2.Distance(new Vector2(wx, wz), Vector2.zero))),
-                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 145f, Vector2.Distance(new Vector2(wx, wz), new Vector2(145f, 115f))))
-                    );
-                    float sandZone = Mathf.Max(
-                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 145f, Vector2.Distance(new Vector2(wx, wz), new Vector2(-165f, 120f)))),
-                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 160f, Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -200f))))
-                    );
+                    // Domain-warped full-map regional blending for seamless biome transitions
+                    float warpX = wx + (Mathf.PerlinNoise((wx + 900f) * 0.008f, (wz + 900f) * 0.008f) - 0.5f) * 95f;
+                    float warpZ = wz + (Mathf.PerlinNoise((wx + 1700f) * 0.008f, (wz + 1700f) * 0.008f) - 0.5f) * 95f;
+
+                    float eastForestWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(10f, 120f, warpX))
+                                             * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(130f, 240f, warpZ)))
+                                             * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-80f, -190f, warpZ)));
+                    float villageGrassWeight = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 65f, Vector2.Distance(new Vector2(wx, wz), Vector2.zero)));
+                    float grassZone = Mathf.Max(villageGrassWeight, eastForestWeight);
+
+                    float westVolcanicWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-10f, -120f, warpX));
+                    float southDesertWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-60f, -180f, warpZ));
+                    float sandZone = Mathf.Max(westVolcanicWeight * 0.72f, southDesertWeight);
+
+                    float northFrostWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(110f, 220f, warpZ));
+                    rockWeight = Mathf.Clamp01(rockWeight + northFrostWeight * 0.45f + westVolcanicWeight * 0.25f);
 
                     float earthWeight = Mathf.Max(0.05f, 1f - rockWeight - grassZone * 0.75f - sandZone * 0.85f);
                     float gW = grassZone * (1f - rockWeight);
@@ -346,6 +362,7 @@ namespace ShroudedRuins.View.Editor
             terrainGo.name = "Terrain_DaHuang";
             terrainGo.transform.SetParent(parent, false);
             terrainGo.transform.position = originOffset;
+            return terrainGo.GetComponent<Terrain>();
         }
 
         private static float[,] SmoothHeightmap(float[,] src, int res, int passes)
@@ -391,52 +408,54 @@ namespace ShroudedRuins.View.Editor
             CreateWaterSurface(biomesRoot, "DaHuang_SpiritWaterLake", new Vector3(145f, 2.2f, 115f), new Vector2(105f, 92f), litShader, isFrozen: false);
             BuildAmbientParticles(biomesRoot, new Vector3(145f, 3.5f, 115f), new Color(0.35f, 0.82f, 1.0f, 0.45f), new Vector3(95f, 6f, 85f));
             CreateLitBox(biomesRoot, "SpiritLake_CenterAltar", new Vector3(145f, 2.4f, 115f), new Vector3(8f, 1.2f, 8f), new Color(0.28f, 0.34f, 0.36f), litShader, new Color(0.25f, 0.85f, 0.75f) * 0.9f);
-            for (int i = 0; i < 36; i++)
+            CreateManualPickup(biomesRoot, "Pickup_Manual_MiJing_Relic", new Vector3(145f, 3.8f, 115f),
+                CultivationPathType.MiJing, "item_manual_mijing", "《秘境法・輪海殘卷》", new Color(0.35f, 0.78f, 1.0f), litShader);
+            for (int i = 0; i < 65; i++)
             {
-                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float dist = 56f + (float)rng.NextDouble() * 88f;
-                float x = 145f + Mathf.Cos(angle) * dist;
-                float z = 115f + Mathf.Sin(angle) * dist;
-                CreateAncientTree(biomesRoot, $"ForestTree_{i}", new Vector3(x, 2.4f, z), 1.0f + (float)rng.NextDouble() * 0.9f, litShader);
+                float x = 55f + (float)rng.NextDouble() * 340f;
+                float z = -110f + (float)rng.NextDouble() * 290f;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(145f, 115f)) < 54f) continue;
+                CreateAncientTree(biomesRoot, $"ForestTree_{i}", new Vector3(x, 2.4f, z), 1.0f + (float)rng.NextDouble() * 1.1f, litShader);
             }
 
             // 2. West Volcanic Caldera & Lava Sea (赤焰火山裂谷 & 熔岩火海)
             CreateLavaSurface(biomesRoot, "DaHuang_LavaLake", new Vector3(-165f, 2.0f, 120f), new Vector2(115f, 98f), litShader, yaw: 0f, tickDamage: 14f);
             CreateLavaSurface(biomesRoot, "DaHuang_LavaRiver", new Vector3(-112f, 1.9f, 52f), new Vector2(28f, 96f), litShader, yaw: 34f, tickDamage: 12f);
-            BuildAmbientParticles(biomesRoot, new Vector3(-165f, 4.5f, 120f), new Color(1.0f, 0.38f, 0.10f, 0.70f), new Vector3(110f, 12f, 95f));
-            for (int i = 0; i < 22; i++)
+            BuildAmbientParticles(biomesRoot, new Vector3(-165f, 4.5f, 120f), new Color(1.0f, 0.38f, 0.10f, 0.70f), new Vector3(180f, 14f, 180f));
+            for (int i = 0; i < 38; i++)
             {
-                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float dist = 55f + (float)rng.NextDouble() * 90f;
-                float x = -165f + Mathf.Cos(angle) * dist;
-                float z = 120f + Mathf.Sin(angle) * dist;
-                float h = 4f + (float)rng.NextDouble() * 10f;
+                float x = -55f - (float)rng.NextDouble() * 320f;
+                float z = -100f + (float)rng.NextDouble() * 280f;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(-165f, 120f)) < 58f) continue;
+                float h = 4f + (float)rng.NextDouble() * 11f;
                 CreateLitBox(biomesRoot, $"VolcanicSpire_{i}", new Vector3(x, 1.8f + h * 0.45f, z), new Vector3(3.2f, h, 2.8f), new Color(0.14f, 0.08f, 0.08f), litShader, new Color(1.0f, 0.25f, 0.05f) * 0.65f);
             }
 
             // 3. North Glacial Snowfield & Frozen Pool (太古雪原冰川)
             CreateWaterSurface(biomesRoot, "DaHuang_FrozenGlacierPool", new Vector3(0f, 2.3f, 255f), new Vector2(82f, 68f), litShader, isFrozen: true);
-            BuildAmbientParticles(biomesRoot, new Vector3(0f, 6f, 255f), new Color(0.82f, 0.94f, 1.0f, 0.65f), new Vector3(160f, 16f, 140f));
-            for (int i = 0; i < 20; i++)
+            BuildAmbientParticles(biomesRoot, new Vector3(0f, 6f, 255f), new Color(0.82f, 0.94f, 1.0f, 0.65f), new Vector3(320f, 18f, 220f));
+            for (int i = 0; i < 34; i++)
             {
-                float x = -85f + (float)rng.NextDouble() * 170f;
-                float z = 195f + (float)rng.NextDouble() * 125f;
-                if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, 255f)) < 42f) continue;
-                float h = 4.5f + (float)rng.NextDouble() * 11f;
+                float x = -260f + (float)rng.NextDouble() * 520f;
+                float z = 165f + (float)rng.NextDouble() * 220f;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, 255f)) < 44f) continue;
+                float h = 4.5f + (float)rng.NextDouble() * 12f;
                 CreateLitBox(biomesRoot, $"IceSpire_{i}", new Vector3(x, 2.2f + h * 0.45f, z), new Vector3(2.4f, h, 2.4f), new Color(0.62f, 0.82f, 0.96f), litShader, new Color(0.45f, 0.78f, 1.0f) * 0.45f);
             }
 
             // 4. South Ancient Desert Ruins (百斷山荒漠遺跡)
-            BuildAmbientParticles(biomesRoot, new Vector3(0f, 4f, -200f), new Color(0.86f, 0.66f, 0.36f, 0.45f), new Vector3(170f, 10f, 140f));
-            for (int i = 0; i < 16; i++)
+            BuildAmbientParticles(biomesRoot, new Vector3(0f, 4f, -200f), new Color(0.86f, 0.66f, 0.36f, 0.45f), new Vector3(320f, 12f, 220f));
+            CreateManualPickup(biomesRoot, "Pickup_Manual_JinHua_Relic", new Vector3(0f, 3.6f, -200f),
+                CultivationPathType.JinHua, "item_manual_jinhua", "《進化路・呼吸殘卷》", new Color(0.32f, 0.92f, 0.68f), litShader);
+            for (int i = 0; i < 30; i++)
             {
-                float x = -90f + (float)rng.NextDouble() * 180f;
-                float z = -140f - (float)rng.NextDouble() * 120f;
-                float h = 3.5f + (float)rng.NextDouble() * 8f;
+                float x = -260f + (float)rng.NextDouble() * 520f;
+                float z = -115f - (float)rng.NextDouble() * 240f;
+                float h = 3.5f + (float)rng.NextDouble() * 9f;
                 CreateLitBox(biomesRoot, $"DesertObelisk_{i}", new Vector3(x, 2.0f + h * 0.45f, z), new Vector3(2.2f, h, 2.2f), new Color(0.42f, 0.28f, 0.18f), litShader);
             }
 
-            // 5. Stone Village Trees (石村林木)
+            // 5. Stone Village Trees & Native Manual (石村林木)
             CreateAncientTree(biomesRoot, "VillageTree_1", new Vector3(-22f, 2.4f, 16f), 1.1f, litShader);
             CreateAncientTree(biomesRoot, "VillageTree_2", new Vector3(22f, 2.4f, 15f), 1.0f, litShader);
             CreateAncientTree(biomesRoot, "VillageTree_3", new Vector3(-24f, 2.4f, -16f), 1.2f, litShader);
@@ -448,6 +467,8 @@ namespace ShroudedRuins.View.Editor
             root.SetParent(parent, false);
             CreateWaterSurface(root, "Beidou_StarWaterPool", new Vector3(68f, 1.2f, 72f), new Vector2(85f, 75f), litShader, isFrozen: false);
             BuildAmbientParticles(root, new Vector3(68f, 3f, 72f), new Color(0.45f, 0.78f, 1.0f, 0.55f), new Vector3(80f, 8f, 70f));
+            CreateManualPickup(root, "Pickup_Manual_LuanGu_Beidou", new Vector3(68f, 2.8f, 72f),
+                CultivationPathType.LuanGu, "item_manual_luangu", "《亂古法・搬血古經》", new Color(0.95f, 0.75f, 0.25f), litShader);
             var rng = new System.Random(202);
             for (int i = 0; i < 18; i++)
             {
@@ -465,6 +486,8 @@ namespace ShroudedRuins.View.Editor
             root.SetParent(parent, false);
             CreateLavaSurface(root, "Kunlun_LavaFissure", new Vector3(-75f, 1.2f, 65f), new Vector2(78f, 110f), litShader, yaw: -24f, tickDamage: 16f);
             BuildAmbientParticles(root, new Vector3(-75f, 4f, 65f), new Color(1.0f, 0.35f, 0.12f, 0.65f), new Vector3(70f, 10f, 100f));
+            CreateManualPickup(root, "Pickup_Manual_MiJing_Kunlun", new Vector3(55f, 2.5f, 55f),
+                CultivationPathType.MiJing, "item_manual_mijing", "《秘境法・輪海古經》", new Color(0.35f, 0.78f, 1.0f), litShader);
             var rng = new System.Random(303);
             for (int i = 0; i < 18; i++)
             {
@@ -474,6 +497,19 @@ namespace ShroudedRuins.View.Editor
                 CreateLitBox(root, $"Kunlun_JadePillar_{i}", new Vector3(Mathf.Cos(a) * r, h * 0.45f, Mathf.Sin(a) * r),
                     new Vector3(2.5f, h, 2.5f), new Color(0.14f, 0.26f, 0.24f), litShader, new Color(0.28f, 0.85f, 0.65f) * 0.6f);
             }
+        }
+
+        private static void CreateManualPickup(Transform parent, string name, Vector3 pos, CultivationPathType path, string itemId, string title, Color glowColor, Shader litShader)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.localScale = new Vector3(0.65f, 0.95f, 0.16f);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            ApplyMat(go.GetComponent<Renderer>(), glowColor, litShader, glowColor * 2.6f);
+            var pickup = go.AddComponent<WorldManualPickup>();
+            pickup.Configure(path, itemId, title);
         }
 
         private static void CreateWaterSurface(Transform parent, string name, Vector3 pos, Vector2 size, Shader litShader, bool isFrozen)
@@ -561,7 +597,7 @@ namespace ShroudedRuins.View.Editor
             CreatePart(tree.transform, PrimitiveType.Sphere, "CanopyUpper", new Vector3(0f, 5.4f, 0f), new Vector3(2.4f, 1.6f, 2.4f), new Color(0.15f, 0.34f, 0.16f), litShader);
         }
 
-        private static void BuildSculptedTerrain(Transform parent, string eraKey, Color earthColA, Color earthColB)
+        private static Terrain BuildSculptedTerrain(Transform parent, string eraKey, Color earthColA, Color earthColB)
         {
             const int res = 257;
             const float worldSize = 400f;
@@ -625,6 +661,7 @@ namespace ShroudedRuins.View.Editor
             terrainGo.name = $"Terrain_{eraKey}";
             terrainGo.transform.SetParent(parent, false);
             terrainGo.transform.position = originOffset;
+            return terrainGo.GetComponent<Terrain>();
         }
 
         private static Transform BuildRiverOfTimeZone(Transform parent, Shader litShader)
@@ -691,7 +728,7 @@ namespace ShroudedRuins.View.Editor
             }
         }
 
-        private static Transform BuildDaHuangZone(Transform parent, Vector3 center, Shader litShader)
+        private static Transform BuildDaHuangZone(Transform parent, Vector3 center, Shader litShader, Terrain terrain = null)
         {
             var zone = new GameObject("Zone_DaHuang").transform;
             zone.SetParent(parent, false);
@@ -707,24 +744,27 @@ namespace ShroudedRuins.View.Editor
             CreateLitBox(zone, "Gate_Beam_Top", center + new Vector3(0f, 7.3f, 28f), new Vector3(14f, 1.1f, 1.8f), new Color(0.25f, 0.21f, 0.17f), litShader);
             CreateLitBox(zone, "Gate_RunePlaque", center + new Vector3(0f, 6.0f, 28f), new Vector3(3.6f, 0.8f, 1.55f), new Color(0.85f, 0.65f, 0.22f), litShader, new Color(1.0f, 0.75f, 0.25f) * 1.8f);
 
-            // Stone Village Houses
-            CreateStoneHouse(zone, "StoneHouse_01", center + new Vector3(-16f, 0f, 6f), 20f, litShader);
-            CreateStoneHouse(zone, "StoneHouse_02", center + new Vector3(-18f, 0f, -10f), 65f, litShader);
-            CreateStoneHouse(zone, "StoneHouse_03", center + new Vector3(16f, 0f, 8f), -25f, litShader);
-            CreateStoneHouse(zone, "StoneHouse_04", center + new Vector3(18f, 0f, -9f), -70f, litShader);
-            CreateStoneHouse(zone, "StoneHouse_05", center + new Vector3(-10f, 0f, -20f), 10f, litShader);
-            CreateStoneHouse(zone, "StoneHouse_06", center + new Vector3(11f, 0f, -19f), -15f, litShader);
+            // Stone Village Houses (snapped to local terrain height)
+            CreateStoneHouse(zone, "StoneHouse_01", new Vector3(center.x - 16f, terrain != null ? SampleTerrainY(terrain, center.x - 16f, center.z + 6f) : center.y, center.z + 6f), 20f, litShader);
+            CreateStoneHouse(zone, "StoneHouse_02", new Vector3(center.x - 18f, terrain != null ? SampleTerrainY(terrain, center.x - 18f, center.z - 10f) : center.y, center.z - 10f), 65f, litShader);
+            CreateStoneHouse(zone, "StoneHouse_03", new Vector3(center.x + 16f, terrain != null ? SampleTerrainY(terrain, center.x + 16f, center.z + 8f) : center.y, center.z + 8f), -25f, litShader);
+            CreateStoneHouse(zone, "StoneHouse_04", new Vector3(center.x + 18f, terrain != null ? SampleTerrainY(terrain, center.x + 18f, center.z - 9f) : center.y, center.z - 9f), -70f, litShader);
+            CreateStoneHouse(zone, "StoneHouse_05", new Vector3(center.x - 10f, terrain != null ? SampleTerrainY(terrain, center.x - 10f, center.z - 20f) : center.y, center.z - 20f), 10f, litShader);
+            CreateStoneHouse(zone, "StoneHouse_06", new Vector3(center.x + 11f, terrain != null ? SampleTerrainY(terrain, center.x + 11f, center.z - 19f) : center.y, center.z - 19f), -15f, litShader);
 
             // Bronze Cauldron
             CreateLitBox(zone, "BronzeCauldron_Base", center + new Vector3(12f, 0.9f, -1f), new Vector3(2.2f, 1.8f, 2.2f), new Color(0.26f, 0.20f, 0.12f), litShader, new Color(0.8f, 0.35f, 0.1f) * 0.5f);
 
             // Giant Broken Ancient Sword Landmark (Outskirts)
-            var sword = CreateLitBoxReturn(zone, "Giant_BrokenSword", center + new Vector3(-38f, 6.5f, 48f), new Vector3(0.7f, 15f, 2.6f), new Color(0.28f, 0.26f, 0.25f), litShader, new Color(0.8f, 0.55f, 0.2f) * 0.5f);
+            float swordGroundY = terrain != null ? SampleTerrainY(terrain, center.x - 38f, center.z + 48f) : center.y;
+            var sword = CreateLitBoxReturn(zone, "Giant_BrokenSword", new Vector3(center.x - 38f, swordGroundY + 6.5f, center.z + 48f), new Vector3(0.7f, 15f, 2.6f), new Color(0.28f, 0.26f, 0.25f), litShader, new Color(0.8f, 0.55f, 0.2f) * 0.5f);
             sword.transform.rotation = Quaternion.Euler(12f, 25f, -15f);
 
             // Ancient Ruins Pillars in Hunting Grounds
-            CreateLitBox(zone, "Ruins_Pillar_1", center + new Vector3(40f, 5f, 65f), new Vector3(2.2f, 10f, 2.2f), new Color(0.22f, 0.20f, 0.18f), litShader);
-            CreateLitBox(zone, "Ruins_Pillar_2", center + new Vector3(-42f, 5f, 105f), new Vector3(2.2f, 10f, 2.2f), new Color(0.22f, 0.20f, 0.18f), litShader);
+            float pillar1GroundY = terrain != null ? SampleTerrainY(terrain, center.x + 40f, center.z + 65f) : center.y;
+            float pillar2GroundY = terrain != null ? SampleTerrainY(terrain, center.x - 42f, center.z + 105f) : center.y;
+            CreateLitBox(zone, "Ruins_Pillar_1", new Vector3(center.x + 40f, pillar1GroundY + 5f, center.z + 65f), new Vector3(2.2f, 10f, 2.2f), new Color(0.22f, 0.20f, 0.18f), litShader);
+            CreateLitBox(zone, "Ruins_Pillar_2", new Vector3(center.x - 42f, pillar2GroundY + 5f, center.z + 105f), new Vector3(2.2f, 10f, 2.2f), new Color(0.22f, 0.20f, 0.18f), litShader);
 
             // 6 Rune Monolith Pillars around altar
             for (int i = 0; i < 6; i++)

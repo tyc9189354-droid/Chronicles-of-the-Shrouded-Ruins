@@ -110,6 +110,7 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<MeditationCompletedEvent>(OnMeditationCompleted);
                 ctx.Bus.Subscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
                 ctx.Bus.Subscribe<FlightRejectedEvent>(OnFlightRejected);
+                ctx.Bus.Subscribe<CultivationManualUnlockedEvent>(OnManualUnlocked);
                 ctx.Bus.Subscribe<GameSavedEvent>(OnGameSaved);
                 ctx.Bus.Subscribe<GameLoadedEvent>(OnGameLoaded);
                 ctx.Bus.Subscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
@@ -137,6 +138,7 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<MeditationCompletedEvent>(OnMeditationCompleted);
             ctx.Bus.Unsubscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
             ctx.Bus.Unsubscribe<FlightRejectedEvent>(OnFlightRejected);
+            ctx.Bus.Unsubscribe<CultivationManualUnlockedEvent>(OnManualUnlocked);
             ctx.Bus.Unsubscribe<GameSavedEvent>(OnGameSaved);
             ctx.Bus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
             ctx.Bus.Unsubscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
@@ -380,6 +382,14 @@ namespace ShroudedRuins.View
             _feedTimer = 2.6f;
         }
 
+        private void OnManualUnlocked(CultivationManualUnlockedEvent evt)
+        {
+            if (_combatFeedText == null) return;
+            _combatFeedText.color = JadeGreen;
+            _combatFeedText.text = $"【習得功法】{evt.DisplayName}！按 1/2/3 可切換修煉體系";
+            _feedTimer = 3.2f;
+        }
+
         private void OnGameSaved(GameSavedEvent evt)
         {
             if (_pauseSaveHintText != null)
@@ -549,9 +559,15 @@ namespace ShroudedRuins.View
                 _ => "未知域"
             };
 
-            string luanName = CultivationPathCatalog.GetRealmName(CultivationPathType.LuanGu, snap.GetRealmLevel(CultivationPathType.LuanGu));
-            string miName = CultivationPathCatalog.GetRealmName(CultivationPathType.MiJing, snap.GetRealmLevel(CultivationPathType.MiJing));
-            string jinName = CultivationPathCatalog.GetRealmName(CultivationPathType.JinHua, snap.GetRealmLevel(CultivationPathType.JinHua));
+            string luanName = snap.IsPathUnlocked(CultivationPathType.LuanGu)
+                ? CultivationPathCatalog.GetRealmName(CultivationPathType.LuanGu, snap.GetRealmLevel(CultivationPathType.LuanGu))
+                : "未習得";
+            string miName = snap.IsPathUnlocked(CultivationPathType.MiJing)
+                ? CultivationPathCatalog.GetRealmName(CultivationPathType.MiJing, snap.GetRealmLevel(CultivationPathType.MiJing))
+                : "未習得";
+            string jinName = snap.IsPathUnlocked(CultivationPathType.JinHua)
+                ? CultivationPathCatalog.GetRealmName(CultivationPathType.JinHua, snap.GetRealmLevel(CultivationPathType.JinHua))
+                : "未習得";
 
             _statusText.text =
                 $"<size=20><b>【{eraName}】</b></size>\n" +
@@ -561,12 +577,7 @@ namespace ShroudedRuins.View
 
             if (_cultivationFill != null && _cultivationText != null)
             {
-                CultivationPathType activePath = snap.CurrentEra switch
-                {
-                    EraRealm.Beidou => CultivationPathType.MiJing,
-                    EraRealm.Kunlun => CultivationPathType.JinHua,
-                    _ => CultivationPathType.LuanGu
-                };
+                CultivationPathType activePath = snap.SelectedCultivationPath;
                 string pathLabel = activePath switch
                 {
                     CultivationPathType.MiJing => "秘境",

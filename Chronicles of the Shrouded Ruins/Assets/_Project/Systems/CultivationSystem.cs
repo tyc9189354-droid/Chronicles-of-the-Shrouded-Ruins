@@ -43,6 +43,7 @@ namespace ShroudedRuins.Systems
         public bool StartMeditation(CultivationPathType path, float expReward = 140f, float constitutionMultiplier = 1f)
         {
             if (IsMeditating) return false;
+            if (!_stateStore.Snapshot.IsPathUnlocked(path)) return false;
             IsMeditating = true;
             _meditationPath = path;
             _meditationElapsed = 0f;
@@ -139,6 +140,7 @@ namespace ShroudedRuins.Systems
         public void Cultivate(CultivationPathType path, float expGain, float constitutionMultiplier = 1f)
         {
             if (expGain <= 0f) return;
+            if (!_stateStore.Snapshot.IsPathUnlocked(path)) return;
             float purityFactor = Math.Clamp(_stateStore.Snapshot.DaoPurity / 100f, 0.5f, 1.5f);
             float totalGain = expGain * Math.Max(0.1f, constitutionMultiplier) * purityFactor;
 
@@ -184,6 +186,7 @@ namespace ShroudedRuins.Systems
             float constitutionMultiplier = 1f)
         {
             int playerRealm = _stateStore.Snapshot.GetRealmLevel(path);
+            if (!_stateStore.Snapshot.IsPathUnlocked(path)) return 0f;
             if (enemyRealmLevel <= playerRealm || completionRatio01 <= 0f) return 0f;
 
             int realmGap = enemyRealmLevel - playerRealm;

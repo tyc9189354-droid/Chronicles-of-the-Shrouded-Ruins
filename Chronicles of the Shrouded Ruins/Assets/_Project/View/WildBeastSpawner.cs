@@ -20,11 +20,20 @@ namespace ShroudedRuins.View
         [Header("External 3D Monster Prefabs (Quaternius / RPG Monster Duo / Rock Golem)")]
         [SerializeField] private GameObject[] monsterVisualPrefabs;
 
-        private static readonly string[] BeastNames =
+        private static readonly string[] ForestLakeBeasts = { "靈湖玄龜", "青鱗莽牛", "蒼林狻猊" };
+        private static readonly string[] VolcanicLavaBeasts = { "熔岩炎獸", "赤焰凶獸", "火山鐵猿" };
+        private static readonly string[] GlacialSnowBeasts = { "雪原冰狼", "太古雪猿", "冰原翼虎" };
+        private static readonly string[] DesertRuinBeasts = { "荒漠石傀儡", "沙海魔蠍", "大荒凶狼" };
+        private static readonly string[] CentralValleyBeasts = { "大荒凶狼", "青鱗莽牛", "太古遺種・狻猊幼獸" };
+
+        private static string PickBiomeBeastName(Vector3 pos)
         {
-            "赤焰凶獸", "大荒凶狼", "青鱗莽牛", "太古遺種・狻猊幼獸", "鐵背魔猿", "紫雲翼虎",
-            "熔岩炎獸", "雪原冰狼", "靈湖玄龜", "荒漠石傀儡"
-        };
+            if (pos.z > 130f) return GlacialSnowBeasts[Random.Range(0, GlacialSnowBeasts.Length)];
+            if (pos.z < -70f) return DesertRuinBeasts[Random.Range(0, DesertRuinBeasts.Length)];
+            if (pos.x < -40f) return VolcanicLavaBeasts[Random.Range(0, VolcanicLavaBeasts.Length)];
+            if (pos.x > 40f) return ForestLakeBeasts[Random.Range(0, ForestLakeBeasts.Length)];
+            return CentralValleyBeasts[Random.Range(0, CentralValleyBeasts.Length)];
+        }
 
         private readonly List<GameObject> _activeBeasts = new List<GameObject>();
         private float _spawnTimer = 1.0f;
@@ -107,7 +116,7 @@ namespace ShroudedRuins.View
             }
 
             int realmLevel = Random.Range(1, 11); // 搬血境初期 ~ 化靈境
-            string beastName = BeastNames[Random.Range(0, BeastNames.Length)];
+            string beastName = PickBiomeBeastName(pos);
             float scale = 0.85f + realmLevel * 0.05f;
 
             var beast = new GameObject($"WildBeast_{beastName}_R{realmLevel}");

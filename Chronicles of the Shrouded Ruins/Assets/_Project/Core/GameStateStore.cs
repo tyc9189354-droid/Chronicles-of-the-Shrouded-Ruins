@@ -45,9 +45,12 @@ namespace ShroudedRuins.Core
         public IReadOnlyCollection<string> KarmaFlags => _karmaFlags;
         public IReadOnlyDictionary<string, int> NpcAffinities => _npcAffinities;
         public IReadOnlyCollection<string> UnlockedAchievements => _unlockedAchievements;
+        public IReadOnlyCollection<CultivationPathType> UnlockedPaths => _unlockedPaths;
+        public CultivationPathType SelectedCultivationPath { get; internal set; } = CultivationPathType.LuanGu;
 
         internal readonly Dictionary<CultivationPathType, int> _pathRealms = new Dictionary<CultivationPathType, int>();
         internal readonly Dictionary<CultivationPathType, float> _pathExps = new Dictionary<CultivationPathType, float>();
+        internal readonly HashSet<CultivationPathType> _unlockedPaths = new HashSet<CultivationPathType>();
         internal readonly Dictionary<string, LearnedTechniqueState> _techniques = new Dictionary<string, LearnedTechniqueState>();
         internal readonly HashSet<string> _ownedTreasures = new HashSet<string>();
         internal readonly Dictionary<string, int> _inventoryItems = new Dictionary<string, int>();
@@ -58,6 +61,7 @@ namespace ShroudedRuins.Core
 
         public int GetRealmLevel(CultivationPathType path) => _pathRealms.TryGetValue(path, out var lvl) ? lvl : 0;
         public float GetPathExp(CultivationPathType path) => _pathExps.TryGetValue(path, out var exp) ? exp : 0f;
+        public bool IsPathUnlocked(CultivationPathType path) => _unlockedPaths.Count == 0 || _unlockedPaths.Contains(path);
 
         public int GetMaxRealmLevel()
         {
@@ -97,6 +101,33 @@ namespace ShroudedRuins.Core
 
         public void SetRealmLevel(CultivationPathType path, int level) => _state._pathRealms[path] = Math.Max(0, level);
         public void SetPathExp(CultivationPathType path, float exp) => _state._pathExps[path] = Math.Max(0f, exp);
+
+        public static CultivationPathType GetEraNativePath(EraRealm era) => era switch
+        {
+            EraRealm.Beidou => CultivationPathType.MiJing,
+            EraRealm.Kunlun => CultivationPathType.JinHua,
+            _ => CultivationPathType.LuanGu
+        };
+
+        public void ResetUnlockedPathsToEra(EraRealm startingEra)
+        {
+            _state._unlockedPaths.Clear();
+            var nativePath = GetEraNativePath(startingEra);
+            _state._unlockedPaths.Add(nativePath);
+            _state.SelectedCultivationPath = nativePath;
+        }
+
+        public bool UnlockCultivationPath(CultivationPathType path)
+        {
+            return _state._unlockedPaths.Add(path);
+        }
+
+        public bool SelectCultivationPath(CultivationPathType path)
+        {
+            if (!_state.IsPathUnlocked(path)) return false;
+            _state.SelectedCultivationPath = path;
+            return true;
+        }
         public void SetDaoFoundation(float purity, float impurities)
         {
             _state.DaoPurity = Math.Max(0f, purity);
