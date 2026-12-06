@@ -29,6 +29,9 @@ namespace ShroudedRuins.View
         private float _planarSpeed;
         private float _climbPhase;
         private float _mantleElapsed;
+        private float _lastLocomotionEventTime = -10f;
+        private Vector3 _prevWorldPos;
+        private bool _hasPrevPos;
 
         private void Awake()
         {
@@ -82,6 +85,7 @@ namespace ShroudedRuins.View
             if (evt.IsMantling && !_isMantling) _mantleElapsed = 0f;
             _isMantling = evt.IsMantling;
             _planarSpeed = evt.PlanarSpeed;
+            _lastLocomotionEventTime = Time.time;
 
             // Suppress StarterAssets InAir ("treading water") state while flying, climbing, or mantling
             bool treatAsGrounded = evt.IsGrounded || evt.IsFlying || evt.IsClimbing || evt.IsMantling;
@@ -104,6 +108,25 @@ namespace ShroudedRuins.View
         private void LateUpdate()
         {
             if (animator == null) return;
+
+            // Fallback for NPCs moved directly by AI/CombatLoop without LocomotionStateChangedEvent
+            if (actorTag != null && !actorTag.IsPlayer && Time.time - _lastLocomotionEventTime > 0.15f)
+            {
+                Vector3 curPos = transform.position;
+                if (_hasPrevPos && Time.deltaTime > 0.0001f)
+                {
+                    Vector3 delta = curPos - _prevWorldPos;
+                    delta.y = 0f;
+                    float measuredSpeed = delta.magnitude / Time.deltaTime;
+                    if (_hasSpeed) animator.SetFloat(SpeedHash, measuredSpeed);
+                    if (_hasMotionSpeed) animator.SetFloat(MotionSpeedHash, 1f);
+                    if (_hasGrounded) animator.SetBool(GroundedHash, true);
+                    if (_hasIsGrounded) animator.SetBool(IsGroundedHash, true);
+                    if (_hasFreeFall) animator.SetBool(FreeFallHash, false);
+                }
+                _prevWorldPos = curPos;
+                _hasPrevPos = true;
+            }
 
             if (_isMantling)
             {

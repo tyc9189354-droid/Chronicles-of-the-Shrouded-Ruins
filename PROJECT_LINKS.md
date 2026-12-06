@@ -160,6 +160,7 @@
 | `Engine/CombatLoopController.cs` | `CombatLoopController` | `Core/*`, `Data/*`, `Engine/*`, `Systems/ActionCombatSystem.cs`, `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `Systems/ProficiencySystem.cs` | `Engine/InputIntentAdapter.cs`, `Engine/ProgressionLoopController.cs`, `Engine/TribulationController.cs`, `Engine/WorldSceneStreamer.cs`, `View/WildBeastSpawner.cs`, `Engine/Editor/GrayboxSceneBuilder.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/ProgressionLoopController.cs` | `ProgressionLoopController` | `Core/*`, `Data/*`, `Engine/*`, `Systems/AchievementSystem.cs`, `Systems/CharacterSystem.cs`, `Systems/CultivationSystem.cs`, `Systems/SamsaraSystem.cs`, `Systems/TribulationSystem.cs` | `Engine/WorldSceneStreamer.cs`, `Engine/Editor/GrayboxSceneBuilder.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/TribulationController.cs` | `TribulationController` | `Core/CombatContracts.cs`, `Core/P3Contracts.cs`, `Core/TechniqueParamResolver.cs`, `Data/GameEnums.cs`, `Engine/CombatLoopController.cs`, `Engine/GameRuntimeContext.cs`, `Engine/HurtboxTarget.cs`, `Systems/ActionCombatSystem.cs` | `Engine/Editor/GrayboxSceneBuilder.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
+| `Engine/VillageNpcWanderController.cs` | `VillageNpcWanderController` | `Core/GameplayIntentsAndEvents.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/KarmaNpcInteractable.cs` | `KarmaNpcInteractable` | `Core/P4Contracts.cs`, `Data/KarmaEventSO.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `Engine/WorldSceneStreamer.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/WorldManualPickup.cs` | `WorldManualPickup` | `Core/GameStateStore.cs`, `Core/P3Contracts.cs`, `Data/GameEnums.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
 | `Engine/WorldSceneStreamer.cs` | `WorldSceneStreamer` | `Core/*`, `Data/GameEnums.cs`, `Data/KarmaEventSO.cs`, `Data/WorldNodeSO.cs`, `Engine/CombatLoopController.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `Engine/ProgressionLoopController.cs`, `Systems/KarmaSystem.cs`, `Systems/RiverOfTimeSystem.cs`, `Systems/WorldMapSystem.cs` | `Engine/KarmaNpcInteractable.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
@@ -169,7 +170,8 @@
 
 | 檔案 | 主要型別 | 直接依賴（Depends On） | 被誰依賴（Depended By） |
 | :--- | :--- | :--- | :--- |
-| `View/CharacterAnimatorBridge.cs` | `CharacterAnimatorBridge` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameplayIntentsAndEvents.cs`, `Data/GameEnums.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
+| `View/CharacterAnimationEventRelay.cs` | `CharacterAnimationEventRelay` | 無 | `View/CharacterAnimatorBridge.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
+| `View/CharacterAnimatorBridge.cs` | `CharacterAnimatorBridge` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/GameplayIntentsAndEvents.cs`, `Data/GameEnums.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `View/CharacterAnimationEventRelay.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
 | `View/EnemyOverheadTag.cs` | `EnemyOverheadTag` | `Core/CombatContracts.cs`, `Core/P3Contracts.cs`, `Data/CultivationPathCatalog.cs`, `Data/GameEnums.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs` | `View/WildBeastSpawner.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
 | `View/EnvironmentSurfaceAnimator.cs` | `EnvironmentSurfaceAnimator` | 無 | `View/Editor/P4WorldSceneBuilder.cs` |
 | `View/HudController.cs` | `HudController` | `Core/CombatContracts.cs`, `Core/P3Contracts.cs`, `Core/P4Contracts.cs`, `Core/PlayerDatabase.cs`, `Core/RiverOfTimeContracts.cs`, `Data/CultivationPathCatalog.cs`, `Data/GameEnums.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
@@ -178,8 +180,8 @@
 | `View/SpatialAudioController.cs` | `SpatialAudioController` | `Core/CombatContracts.cs`, `Core/EventBus.cs`, `Core/P3Contracts.cs`, `Engine/GameRuntimeContext.cs` | `View/Editor/P4WorldSceneBuilder.cs` |
 | `View/Vfx3DPoolManager.cs` | `Vfx3DPoolManager` | `Core/CombatContracts.cs`, `Core/P3Contracts.cs`, `Data/GameEnums.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `View/ProceduralModelFactory.cs` | `View/Editor/ExternalAssetIntegrator.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
 | `View/WildBeastSpawner.cs` | `WildBeastSpawner` | `Core/CombatContracts.cs`, `Engine/CombatLoopController.cs`, `Engine/EntityActorTag.cs`, `Engine/GameRuntimeContext.cs`, `Engine/HitboxDriver.cs`, `Engine/HurtboxTarget.cs`, `View/CharacterAnimatorBridge.cs`, `View/EnemyOverheadTag.cs`, `View/ProceduralModelFactory.cs` | `View/Editor/ExternalAssetIntegrator.cs`, `View/Editor/P4WorldSceneBuilder.cs` |
-| `View/Editor/ExternalAssetIntegrator.cs` | `ExternalModelAutoConfigurator`, `ExternalAssetIntegratorWindow`, `ExternalAssetIntegrator` | `View/Vfx3DPoolManager.cs`, `View/WildBeastSpawner.cs`, `View/Editor/P4WorldSceneBuilder.cs` | `View/Editor/P4WorldSceneBuilder.cs`、Unity Editor Menu |
-| `View/Editor/P4WorldSceneBuilder.cs` | `P4WorldSceneBuilder` | `Data/*`, `Engine/*`, `View/*`, `View/Editor/ExternalAssetIntegrator.cs` | Unity Editor Menu（建構 `Assets/Scenes/` 與 `Assets/_Project/GeneratedWorld/`） |
+| `View/Editor/ExternalAssetIntegrator.cs` | `ExternalModelAutoConfigurator`, `ExternalAssetIntegratorWindow`, `ExternalAssetIntegrator` | `View/Vfx3DPoolManager.cs`, `View/WildBeastSpawner.cs`, `View/Editor/P4WorldSceneBuilder.cs`, `Assets/Starter Assets/**` | `View/Editor/P4WorldSceneBuilder.cs`、Unity Editor Menu |
+| `View/Editor/P4WorldSceneBuilder.cs` | `P4WorldSceneBuilder` | `Data/*`, `Engine/*`, `View/*`, `View/Editor/ExternalAssetIntegrator.cs`, `Assets/All In One - Heightmaps/**`, `Assets/TerrainSampleAssets/**`, `Assets/Ancraite/**`, `Assets/Starter Assets/**` | Unity Editor Menu（建構 `Assets/Scenes/` 與 `Assets/_Project/GeneratedWorld/`） |
 
 ### 6. EditMode Tests（`ShroudedRuins.Tests.EditMode`）
 
@@ -201,3 +203,4 @@
 - `Assets/_Project/Data/Assets/**/*.asset` ← 由 `Data/Editor/DefaultGameDataAssetGenerator.cs` 生成，並由 `P4WorldSceneBuilder.cs` 掛載至 `ProgressionLoopController`、`CombatLoopController`、`WorldSceneStreamer`、`KarmaNpcInteractable`
 - `Assets/_Project/GeneratedWorld/*.asset` / `*.terrainlayer` / `WorldSkybox.mat` ← 由 `View/Editor/P4WorldSceneBuilder.cs` 生成
 - `Assets/_Project/Art/Characters/MIXAMO_IMPORT_GUIDE.md` & `Assets/_Project/Art/Textures/**` ← 美術與材質資源
+- `Assets/All In One - Heightmaps/**`、`Assets/TerrainSampleAssets/**`、`Assets/Ancraite/**`、`Assets/Starter Assets/**` ← 外部匯入地形高度圖、地表草叢細節、URP 岩石與玩家人形骨架／動畫資源（由 `P4WorldSceneBuilder.cs` 與 `ExternalAssetIntegrator.cs` 整合）

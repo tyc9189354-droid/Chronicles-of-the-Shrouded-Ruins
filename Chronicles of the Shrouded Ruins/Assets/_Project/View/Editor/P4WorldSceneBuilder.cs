@@ -1624,6 +1624,10 @@ namespace ShroudedRuins.View.Editor
 
             var npcTag = npc.AddComponent<EntityActorTag>();
             npcTag.ConfigureActor(ActorRole.Npc, realmLevel, npcId, displayName);
+            if (VillageNpcWanderController.IsStoneVillageNpc(npcId))
+            {
+                npc.AddComponent<VillageNpcWanderController>();
+            }
             var hurtbox = npc.AddComponent<HurtboxTarget>();
             SetSerializedField(hurtbox, "actorTag", npcTag);
             npc.AddComponent<HitboxDriver>();
