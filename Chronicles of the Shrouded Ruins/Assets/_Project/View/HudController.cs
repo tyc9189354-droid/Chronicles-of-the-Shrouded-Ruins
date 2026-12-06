@@ -476,7 +476,7 @@ namespace ShroudedRuins.View
         private void OnVillageRescueEnded(VillageRescueEndedEvent evt)
         {
             if (_combatFeedText == null) return;
-            _combatFeedText.color = InkPaper;
+            _combatFeedText.color = BronzeGold;
             _combatFeedText.text = $"【援軍撤離】{evt.Summary}";
             _feedTimer = 3.5f;
         }
