@@ -87,7 +87,7 @@ namespace ShroudedRuins.View.Editor
             // 3. Three Separate Era Worlds + River of Time Dimension (each at local origin, toggled by WorldSceneStreamer)
             var daHuangRoot = new GameObject("WorldRoot_DaHuang");
             BuildDaHuangTerrain(daHuangRoot.transform, new Color(0.19f, 0.16f, 0.12f), new Color(0.28f, 0.23f, 0.16f));
-            BuildAmbientParticles(daHuangRoot.transform, new Vector3(0f, 5f, 40f), new Color(0.95f, 0.80f, 0.40f, 0.55f), new Vector3(300f, 18f, 300f));
+            BuildAmbientParticles(daHuangRoot.transform, new Vector3(0f, 8f, 40f), new Color(0.95f, 0.80f, 0.40f, 0.55f), new Vector3(700f, 24f, 700f));
             var daHuangAnchor = BuildDaHuangZone(daHuangRoot.transform, Vector3.zero, litShader);
 
             // Canonical Stone Village (石村) NPCs from Perfect World
@@ -113,16 +113,18 @@ namespace ShroudedRuins.View.Editor
 
             var beidouRoot = new GameObject("WorldRoot_Beidou");
             BuildSculptedTerrain(beidouRoot.transform, "Beidou", new Color(0.08f, 0.10f, 0.18f), new Color(0.14f, 0.16f, 0.26f));
-            BuildAmbientParticles(beidouRoot.transform, new Vector3(0f, 3f, 0f), new Color(0.45f, 0.72f, 1.0f, 0.55f), new Vector3(120f, 12f, 120f));
+            BuildAmbientParticles(beidouRoot.transform, new Vector3(0f, 6f, 0f), new Color(0.45f, 0.72f, 1.0f, 0.55f), new Vector3(320f, 18f, 320f));
             var beidouAnchor = BuildBeidouZone(beidouRoot.transform, Vector3.zero, litShader);
+            BuildBeidouBiomes(beidouRoot.transform, litShader);
             CreateCultivatorNpc(beidouRoot.transform, "NPC_YeFan", new Vector3(4.5f, 0f, 4.5f), new Color(0.30f, 0.62f, 0.98f),
                 "npc_yefan", "葉凡（荒古聖體）", "九龍拉棺而來，這北斗星域的荒古禁地深不可測……", litShader);
             beidouRoot.SetActive(false);
 
             var kunlunRoot = new GameObject("WorldRoot_Kunlun");
             BuildSculptedTerrain(kunlunRoot.transform, "Kunlun", new Color(0.08f, 0.15f, 0.14f), new Color(0.12f, 0.24f, 0.22f));
-            BuildAmbientParticles(kunlunRoot.transform, new Vector3(0f, 3f, 0f), new Color(0.35f, 0.90f, 0.72f, 0.55f), new Vector3(120f, 12f, 120f));
+            BuildAmbientParticles(kunlunRoot.transform, new Vector3(0f, 6f, 0f), new Color(0.35f, 0.90f, 0.72f, 0.55f), new Vector3(320f, 18f, 320f));
             var kunlunAnchor = BuildKunlunZone(kunlunRoot.transform, Vector3.zero, litShader);
+            BuildKunlunBiomes(kunlunRoot.transform, litShader);
             CreateCultivatorNpc(kunlunRoot.transform, "NPC_ChuFeng", new Vector3(-4.5f, 0f, 4.5f), new Color(0.28f, 0.85f, 0.65f),
                 "npc_chufeng", "楚風（場域宗師）", "崑崙山場域異動，小心腳下隨時浮現的古陣紋！", litShader);
             kunlunRoot.SetActive(false);
@@ -214,9 +216,9 @@ namespace ShroudedRuins.View.Editor
 
         private static void BuildDaHuangTerrain(Transform parent, Color earthColA, Color earthColB)
         {
-            const int res = 257;
-            const float worldSize = 600f;
-            const float maxHeight = 80f;
+            const int res = 513;
+            const float worldSize = 1200f;
+            const float maxHeight = 110f;
             Vector3 originOffset = new Vector3(-worldSize * 0.5f, 0f, -worldSize * 0.5f);
 
             var terrainData = new TerrainData
@@ -233,28 +235,48 @@ namespace ShroudedRuins.View.Editor
                     float wx = originOffset.x + (x / (float)(res - 1)) * worldSize;
                     float wz = originOffset.z + (z / (float)(res - 1)) * worldSize;
 
-                    // Smooth continuous Stone Village basin + North hunting valley (zero discontinuous jumps)
+                    // 1. Central Stone Village basin (0, 0)
                     float villageDist = Vector2.Distance(new Vector2(wx, wz), Vector2.zero);
-                    float villageMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(34f, 75f, villageDist));
+                    float villageMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(36f, 82f, villageDist));
 
-                    float xCorridor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 95f, Mathf.Abs(wx)));
+                    // 2. Hunting valley & cardinal biome corridors
+                    float xCorridor = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(38f, 105f, Mathf.Abs(wx)));
                     float zCorridor = Mathf.Max(
-                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(140f, 195f, wz)),
-                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-10f, -55f, wz))
+                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(180f, 250f, wz)),
+                        Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-30f, -85f, wz))
                     );
                     float huntingCorridor = Mathf.Max(xCorridor, zCorridor);
 
-                    // Also flatten East Forest (x: +65, z: +65) & West Red Desert (x: -65, z: +65) gently
-                    float eastForestMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 60f, Vector2.Distance(new Vector2(wx, wz), new Vector2(65f, 65f))));
-                    float westDesertMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 60f, Vector2.Distance(new Vector2(wx, wz), new Vector2(-65f, 65f))));
+                    // 3. East Spirit Water Lake (+145, +115), West Volcanic Lava Caldera (-165, +120),
+                    //    North Glacial Pool (0, +255), South Desert Ruins (0, -200)
+                    float eastLakeDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(145f, 115f));
+                    float westLavaDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(-165f, 120f));
+                    float northIceDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, 255f));
+                    float southDesertDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -200f));
 
-                    float mask = Mathf.Min(Mathf.Min(villageMask, huntingCorridor), Mathf.Min(eastForestMask, westDesertMask));
+                    float eastMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(48f, 95f, eastLakeDist));
+                    float westMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(52f, 100f, westLavaDist));
+                    float northMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(42f, 90f, northIceDist));
+                    float southMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(45f, 95f, southDesertDist));
 
-                    float n1 = Mathf.PerlinNoise((wx + 300f) * 0.012f, (wz + 300f) * 0.012f);
-                    float n2 = Mathf.PerlinNoise((wx + 1100f) * 0.038f, (wz + 1100f) * 0.038f) * 0.28f;
-                    float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(185f, 290f, Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz))));
+                    float mask = Mathf.Min(
+                        Mathf.Min(villageMask, huntingCorridor),
+                        Mathf.Min(Mathf.Min(eastMask, westMask), Mathf.Min(northMask, southMask))
+                    );
 
-                    heights[z, x] = Mathf.Clamp01((n1 * 0.42f + n2 * 0.18f + edgeRim * 0.60f) * mask);
+                    float n1 = Mathf.PerlinNoise((wx + 500f) * 0.0085f, (wz + 500f) * 0.0085f);
+                    float n2 = Mathf.PerlinNoise((wx + 1400f) * 0.026f, (wz + 1400f) * 0.026f) * 0.30f;
+                    float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(420f, 585f, Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz))));
+
+                    float baseH = (n1 * 0.42f + n2 * 0.16f + edgeRim * 0.65f) * mask;
+                    // Gentle lakebed depression (approx 2.6m baseline -> 0.5m bed so water/lava planes at y=2.0..2.3 sit cleanly)
+                    float basinLift = 0.026f;
+                    float lakeDepression =
+                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 58f, eastLakeDist))) * 0.020f +
+                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 62f, westLavaDist))) * 0.021f +
+                        (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f, 48f, northIceDist))) * 0.018f;
+
+                    heights[z, x] = Mathf.Clamp01(basinLift + baseH - lakeDepression);
                 }
             }
 
@@ -283,7 +305,7 @@ namespace ShroudedRuins.View.Editor
             AssetDatabase.CreateAsset(layerSand, $"{GeneratedDir}/Layer_DaHuang_Sand.terrainlayer");
             terrainData.terrainLayers = new[] { layerEarth, layerRock, layerGrass, layerSand };
 
-            int alphaRes = 128;
+            int alphaRes = 256;
             terrainData.alphamapResolution = alphaRes;
             float[,,] splats = new float[alphaRes, alphaRes, 4];
             for (int y = 0; y < alphaRes; y++)
@@ -299,10 +321,13 @@ namespace ShroudedRuins.View.Editor
                     float rockWeight = Mathf.Clamp01((steepness - 12f) / 20f);
 
                     float grassZone = Mathf.Max(
-                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 48f, Vector2.Distance(new Vector2(wx, wz), Vector2.zero))),
-                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 62f, Vector2.Distance(new Vector2(wx, wz), new Vector2(65f, 65f))))
+                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 52f, Vector2.Distance(new Vector2(wx, wz), Vector2.zero))),
+                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 145f, Vector2.Distance(new Vector2(wx, wz), new Vector2(145f, 115f))))
                     );
-                    float sandZone = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 62f, Vector2.Distance(new Vector2(wx, wz), new Vector2(-65f, 65f))));
+                    float sandZone = Mathf.Max(
+                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(35f, 145f, Vector2.Distance(new Vector2(wx, wz), new Vector2(-165f, 120f)))),
+                        1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 160f, Vector2.Distance(new Vector2(wx, wz), new Vector2(0f, -200f))))
+                    );
 
                     float earthWeight = Mathf.Max(0.05f, 1f - rockWeight - grassZone * 0.75f - sandZone * 0.85f);
                     float gW = grassZone * (1f - rockWeight);
@@ -360,29 +385,168 @@ namespace ShroudedRuins.View.Editor
         {
             var biomesRoot = new GameObject("DaHuang_Biomes").transform;
             biomesRoot.SetParent(parent, false);
-
-            // 1. East Ancient Forest (蒼莽古林): trees & moss boulders
             var rng = new System.Random(101);
+
+            // 1. East Ancient Forest & Spirit Water Lake (蒼莽古林 & 青木靈湖)
+            CreateWaterSurface(biomesRoot, "DaHuang_SpiritWaterLake", new Vector3(145f, 2.2f, 115f), new Vector2(105f, 92f), litShader, isFrozen: false);
+            BuildAmbientParticles(biomesRoot, new Vector3(145f, 3.5f, 115f), new Color(0.35f, 0.82f, 1.0f, 0.45f), new Vector3(95f, 6f, 85f));
+            CreateLitBox(biomesRoot, "SpiritLake_CenterAltar", new Vector3(145f, 2.4f, 115f), new Vector3(8f, 1.2f, 8f), new Color(0.28f, 0.34f, 0.36f), litShader, new Color(0.25f, 0.85f, 0.75f) * 0.9f);
+            for (int i = 0; i < 36; i++)
+            {
+                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float dist = 56f + (float)rng.NextDouble() * 88f;
+                float x = 145f + Mathf.Cos(angle) * dist;
+                float z = 115f + Mathf.Sin(angle) * dist;
+                CreateAncientTree(biomesRoot, $"ForestTree_{i}", new Vector3(x, 2.4f, z), 1.0f + (float)rng.NextDouble() * 0.9f, litShader);
+            }
+
+            // 2. West Volcanic Caldera & Lava Sea (赤焰火山裂谷 & 熔岩火海)
+            CreateLavaSurface(biomesRoot, "DaHuang_LavaLake", new Vector3(-165f, 2.0f, 120f), new Vector2(115f, 98f), litShader, yaw: 0f, tickDamage: 14f);
+            CreateLavaSurface(biomesRoot, "DaHuang_LavaRiver", new Vector3(-112f, 1.9f, 52f), new Vector2(28f, 96f), litShader, yaw: 34f, tickDamage: 12f);
+            BuildAmbientParticles(biomesRoot, new Vector3(-165f, 4.5f, 120f), new Color(1.0f, 0.38f, 0.10f, 0.70f), new Vector3(110f, 12f, 95f));
+            for (int i = 0; i < 22; i++)
+            {
+                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float dist = 55f + (float)rng.NextDouble() * 90f;
+                float x = -165f + Mathf.Cos(angle) * dist;
+                float z = 120f + Mathf.Sin(angle) * dist;
+                float h = 4f + (float)rng.NextDouble() * 10f;
+                CreateLitBox(biomesRoot, $"VolcanicSpire_{i}", new Vector3(x, 1.8f + h * 0.45f, z), new Vector3(3.2f, h, 2.8f), new Color(0.14f, 0.08f, 0.08f), litShader, new Color(1.0f, 0.25f, 0.05f) * 0.65f);
+            }
+
+            // 3. North Glacial Snowfield & Frozen Pool (太古雪原冰川)
+            CreateWaterSurface(biomesRoot, "DaHuang_FrozenGlacierPool", new Vector3(0f, 2.3f, 255f), new Vector2(82f, 68f), litShader, isFrozen: true);
+            BuildAmbientParticles(biomesRoot, new Vector3(0f, 6f, 255f), new Color(0.82f, 0.94f, 1.0f, 0.65f), new Vector3(160f, 16f, 140f));
+            for (int i = 0; i < 20; i++)
+            {
+                float x = -85f + (float)rng.NextDouble() * 170f;
+                float z = 195f + (float)rng.NextDouble() * 125f;
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, 255f)) < 42f) continue;
+                float h = 4.5f + (float)rng.NextDouble() * 11f;
+                CreateLitBox(biomesRoot, $"IceSpire_{i}", new Vector3(x, 2.2f + h * 0.45f, z), new Vector3(2.4f, h, 2.4f), new Color(0.62f, 0.82f, 0.96f), litShader, new Color(0.45f, 0.78f, 1.0f) * 0.45f);
+            }
+
+            // 4. South Ancient Desert Ruins (百斷山荒漠遺跡)
+            BuildAmbientParticles(biomesRoot, new Vector3(0f, 4f, -200f), new Color(0.86f, 0.66f, 0.36f, 0.45f), new Vector3(170f, 10f, 140f));
+            for (int i = 0; i < 16; i++)
+            {
+                float x = -90f + (float)rng.NextDouble() * 180f;
+                float z = -140f - (float)rng.NextDouble() * 120f;
+                float h = 3.5f + (float)rng.NextDouble() * 8f;
+                CreateLitBox(biomesRoot, $"DesertObelisk_{i}", new Vector3(x, 2.0f + h * 0.45f, z), new Vector3(2.2f, h, 2.2f), new Color(0.42f, 0.28f, 0.18f), litShader);
+            }
+
+            // 5. Stone Village Trees (石村林木)
+            CreateAncientTree(biomesRoot, "VillageTree_1", new Vector3(-22f, 2.4f, 16f), 1.1f, litShader);
+            CreateAncientTree(biomesRoot, "VillageTree_2", new Vector3(22f, 2.4f, 15f), 1.0f, litShader);
+            CreateAncientTree(biomesRoot, "VillageTree_3", new Vector3(-24f, 2.4f, -16f), 1.2f, litShader);
+        }
+
+        private static void BuildBeidouBiomes(Transform parent, Shader litShader)
+        {
+            var root = new GameObject("Beidou_Biomes").transform;
+            root.SetParent(parent, false);
+            CreateWaterSurface(root, "Beidou_StarWaterPool", new Vector3(68f, 1.2f, 72f), new Vector2(85f, 75f), litShader, isFrozen: false);
+            BuildAmbientParticles(root, new Vector3(68f, 3f, 72f), new Color(0.45f, 0.78f, 1.0f, 0.55f), new Vector3(80f, 8f, 70f));
+            var rng = new System.Random(202);
             for (int i = 0; i < 18; i++)
             {
-                float x = 42f + (float)rng.NextDouble() * 48f;
-                float z = 35f + (float)rng.NextDouble() * 58f;
-                CreateAncientTree(biomesRoot, $"ForestTree_{i}", new Vector3(x, 0f, z), 0.9f + (float)rng.NextDouble() * 0.7f, litShader);
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float r = 45f + (float)rng.NextDouble() * 120f;
+                float h = 5f + (float)rng.NextDouble() * 14f;
+                CreateLitBox(root, $"Beidou_AbyssMonolith_{i}", new Vector3(Mathf.Cos(a) * r, h * 0.45f, Mathf.Sin(a) * r),
+                    new Vector3(2.8f, h, 2.8f), new Color(0.14f, 0.16f, 0.26f), litShader, new Color(0.32f, 0.58f, 0.95f) * 0.5f);
             }
+        }
 
-            // 2. West Scorched Red Battlefield (赤焰古戰場): scorched monoliths & crimson crystals
-            for (int i = 0; i < 10; i++)
+        private static void BuildKunlunBiomes(Transform parent, Shader litShader)
+        {
+            var root = new GameObject("Kunlun_Biomes").transform;
+            root.SetParent(parent, false);
+            CreateLavaSurface(root, "Kunlun_LavaFissure", new Vector3(-75f, 1.2f, 65f), new Vector2(78f, 110f), litShader, yaw: -24f, tickDamage: 16f);
+            BuildAmbientParticles(root, new Vector3(-75f, 4f, 65f), new Color(1.0f, 0.35f, 0.12f, 0.65f), new Vector3(70f, 10f, 100f));
+            var rng = new System.Random(303);
+            for (int i = 0; i < 18; i++)
             {
-                float x = -42f - (float)rng.NextDouble() * 46f;
-                float z = 38f + (float)rng.NextDouble() * 54f;
-                float h = 2.5f + (float)rng.NextDouble() * 4.5f;
-                CreateLitBox(biomesRoot, $"ScorchedRock_{i}", new Vector3(x, h * 0.45f, z), new Vector3(1.8f, h, 1.6f), new Color(0.24f, 0.12f, 0.10f), litShader, new Color(0.85f, 0.25f, 0.12f) * 0.35f);
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float r = 48f + (float)rng.NextDouble() * 115f;
+                float h = 5f + (float)rng.NextDouble() * 13f;
+                CreateLitBox(root, $"Kunlun_JadePillar_{i}", new Vector3(Mathf.Cos(a) * r, h * 0.45f, Mathf.Sin(a) * r),
+                    new Vector3(2.5f, h, 2.5f), new Color(0.14f, 0.26f, 0.24f), litShader, new Color(0.28f, 0.85f, 0.65f) * 0.6f);
+            }
+        }
+
+        private static void CreateWaterSurface(Transform parent, string name, Vector3 pos, Vector2 size, Shader litShader, bool isFrozen)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.localScale = new Vector3(size.x * 0.1f, 1f, size.y * 0.1f);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+
+            var r = go.GetComponent<Renderer>();
+            if (r != null && litShader != null)
+            {
+                var mat = new Material(litShader);
+                var tex = CreateNoiseTexture($"{name}_Tex",
+                    isFrozen ? new Color(0.65f, 0.86f, 0.98f) : new Color(0.08f, 0.38f, 0.56f),
+                    isFrozen ? new Color(0.84f, 0.95f, 1.0f) : new Color(0.18f, 0.62f, 0.78f), 14f);
+                mat.mainTexture = tex;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                Color baseCol = isFrozen ? new Color(0.75f, 0.92f, 1.0f, 0.78f) : new Color(0.12f, 0.52f, 0.72f, 0.68f);
+                mat.color = baseCol;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseCol);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", isFrozen ? 0.92f : 0.88f);
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.SetOverrideTag("RenderType", "Transparent");
+                mat.renderQueue = 3000;
+                if (!isFrozen)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", new Color(0.06f, 0.24f, 0.36f));
+                }
+                r.sharedMaterial = mat;
             }
 
-            // 3. Stone Village Trees (石村林木)
-            CreateAncientTree(biomesRoot, "VillageTree_1", new Vector3(-22f, 0f, 16f), 1.1f, litShader);
-            CreateAncientTree(biomesRoot, "VillageTree_2", new Vector3(22f, 0f, 15f), 1.0f, litShader);
-            CreateAncientTree(biomesRoot, "VillageTree_3", new Vector3(-24f, 0f, -16f), 1.2f, litShader);
+            if (!isFrozen)
+            {
+                var anim = go.AddComponent<EnvironmentSurfaceAnimator>();
+                anim.Configure(new Vector2(0.025f, 0.018f), false, Color.clear);
+            }
+        }
+
+        private static void CreateLavaSurface(Transform parent, string name, Vector3 pos, Vector2 size, Shader litShader, float yaw, float tickDamage)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = new Vector3(size.x * 0.1f, 1f, size.y * 0.1f);
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+
+            Color lavaGlow = new Color(1.0f, 0.32f, 0.04f) * 2.4f;
+            var r = go.GetComponent<Renderer>();
+            if (r != null && litShader != null)
+            {
+                var mat = new Material(litShader);
+                var tex = CreateNoiseTexture($"{name}_Tex", new Color(0.24f, 0.04f, 0.02f), new Color(1.0f, 0.45f, 0.06f), 10f);
+                mat.mainTexture = tex;
+                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                mat.color = new Color(1.0f, 0.38f, 0.06f);
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(1.0f, 0.38f, 0.06f));
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", lavaGlow);
+                r.sharedMaterial = mat;
+            }
+
+            var anim = go.AddComponent<EnvironmentSurfaceAnimator>();
+            anim.Configure(new Vector2(0.015f, -0.022f), true, lavaGlow);
+
+            var hazard = go.AddComponent<EnvironmentalHazardVolume>();
+            hazard.Configure(EnvironmentHazardType.LavaBurn, size.x * 0.48f, size.y * 0.48f, tickDamage);
         }
 
         private static void CreateAncientTree(Transform parent, string name, Vector3 pos, float scale, Shader litShader)
@@ -399,9 +563,9 @@ namespace ShroudedRuins.View.Editor
 
         private static void BuildSculptedTerrain(Transform parent, string eraKey, Color earthColA, Color earthColB)
         {
-            const int res = 129;
-            const float worldSize = 140f;
-            const float maxHeight = 32f;
+            const int res = 257;
+            const float worldSize = 400f;
+            const float maxHeight = 65f;
             Vector3 originOffset = new Vector3(-worldSize * 0.5f, 0f, -worldSize * 0.5f);
 
             var terrainData = new TerrainData
@@ -420,13 +584,14 @@ namespace ShroudedRuins.View.Editor
                     float wz = originOffset.z + (z / (float)(res - 1)) * worldSize;
 
                     float dist = Vector2.Distance(new Vector2(wx, wz), Vector2.zero);
-                    float basinMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(16f, 34f, dist));
-                    float n1 = Mathf.PerlinNoise((wx + seedOffset) * 0.035f, (wz + seedOffset) * 0.035f);
-                    float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(40f, 68f, dist));
+                    float basinMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(24f, 55f, dist));
+                    float n1 = Mathf.PerlinNoise((wx + seedOffset) * 0.016f, (wz + seedOffset) * 0.016f);
+                    float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(120f, 195f, dist));
 
-                    heights[z, x] = Mathf.Clamp01((n1 * 0.45f + edgeRim * 0.55f) * basinMask);
+                    heights[z, x] = Mathf.Clamp01(0.020f + (n1 * 0.45f + edgeRim * 0.55f) * basinMask);
                 }
             }
+            heights = SmoothHeightmap(heights, res, passes: 2);
             terrainData.SetHeights(0, 0, heights);
             AssetDatabase.CreateAsset(terrainData, $"{GeneratedDir}/Terrain_{eraKey}.asset");
 
@@ -441,7 +606,7 @@ namespace ShroudedRuins.View.Editor
             AssetDatabase.CreateAsset(layerRock, $"{GeneratedDir}/Layer_{eraKey}_Rock.terrainlayer");
             terrainData.terrainLayers = new[] { layerEarth, layerRock };
 
-            int alphaRes = 64;
+            int alphaRes = 128;
             terrainData.alphamapResolution = alphaRes;
             float[,,] splats = new float[alphaRes, alphaRes, 2];
             for (int y = 0; y < alphaRes; y++)
@@ -753,14 +918,14 @@ namespace ShroudedRuins.View.Editor
             CreatePart(npc.transform, PrimitiveType.Cylinder, "CharredTrunk", new Vector3(0f, 2.8f, 0f), new Vector3(1.6f, 2.8f, 1.6f), new Color(0.10f, 0.09f, 0.08f), litShader);
             CreatePart(npc.transform, PrimitiveType.Sphere, "WillowEmeraldCrown", new Vector3(0f, 5.8f, 0f), new Vector3(3.4f, 2.2f, 3.4f), new Color(0.22f, 0.85f, 0.45f), litShader, new Color(0.25f, 0.95f, 0.48f) * 1.8f);
 
-            // Liu Shen Village Protective Barrier visual ring (radius 30m)
+            // Liu Shen Village Protective Barrier visual ring (radius 30m) — Semi-transparent
             var barrierRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             barrierRing.name = "LiuShen_VillageBarrierRing";
             barrierRing.transform.SetParent(npc.transform, false);
             barrierRing.transform.localPosition = new Vector3(0f, 0.05f, 0f);
             barrierRing.transform.localScale = new Vector3(60f, 0.04f, 60f);
             Object.DestroyImmediate(barrierRing.GetComponent<Collider>());
-            ApplyMat(barrierRing.GetComponent<Renderer>(), new Color(0.20f, 0.80f, 0.45f, 0.15f), litShader, new Color(0.22f, 0.85f, 0.45f) * 0.45f);
+            ApplyTransparentMat(barrierRing.GetComponent<Renderer>(), new Color(0.20f, 0.80f, 0.45f, 0.18f), litShader, new Color(0.22f, 0.85f, 0.45f) * 0.45f);
 
             var npcTag = npc.AddComponent<EntityActorTag>();
             npcTag.ConfigureActor(ActorRole.LiuShen, 29, "npc_liushen", "祭靈・柳神");
@@ -920,6 +1085,28 @@ namespace ShroudedRuins.View.Editor
             go.transform.localScale = scale;
             ApplyMat(go.GetComponent<Renderer>(), color, shader, emission);
             return go;
+        }
+
+        private static void ApplyTransparentMat(Renderer r, Color color, Shader shader, Color? emission = null)
+        {
+            if (r == null || shader == null) return;
+            var mat = new Material(shader);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            mat.color = color;
+            if (emission.HasValue)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", emission.Value);
+            }
+            r.sharedMaterial = mat;
         }
 
         private static void ApplyMat(Renderer r, Color color, Shader shader, Color? emission = null)

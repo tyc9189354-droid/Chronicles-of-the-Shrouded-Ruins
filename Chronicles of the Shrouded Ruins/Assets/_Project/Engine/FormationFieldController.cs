@@ -51,14 +51,7 @@ namespace ShroudedRuins.Engine
             // Base translucent disc
             transform.localScale = new Vector3(_radius * 2f, 0.03f, _radius * 2f);
             var baseRenderer = GetComponent<Renderer>();
-            if (baseRenderer != null && litShader != null)
-            {
-                var mat = new Material(litShader);
-                mat.color = new Color(0.18f, 0.14f, 0.06f, 0.7f);
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", goldGlow * 0.6f);
-                baseRenderer.material = mat;
-            }
+            ApplyTransparentGlow(baseRenderer, litShader, new Color(0.18f, 0.14f, 0.06f, 0.28f), goldGlow * 0.6f);
 
             // Inner rotating square rune frame
             var inner = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -67,7 +60,7 @@ namespace ShroudedRuins.Engine
             inner.transform.localPosition = new Vector3(0f, 1.5f, 0f);
             inner.transform.localScale = new Vector3(0.68f, 0.6f, 0.68f);
             Destroy(inner.GetComponent<Collider>());
-            ApplyGlow(inner.GetComponent<Renderer>(), litShader, goldGlow * 1.8f);
+            ApplyTransparentGlow(inner.GetComponent<Renderer>(), litShader, new Color(goldGlow.r, goldGlow.g, goldGlow.b, 0.42f), goldGlow * 1.4f);
             _innerRing = inner.transform;
 
             // Outer rotating diamond rune frame
@@ -78,15 +71,25 @@ namespace ShroudedRuins.Engine
             outer.transform.localScale = new Vector3(0.85f, 0.4f, 0.85f);
             outer.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             Destroy(outer.GetComponent<Collider>());
-            ApplyGlow(outer.GetComponent<Renderer>(), litShader, new Color(0.85f, 0.35f, 0.15f) * 1.6f);
+            Color outerCol = new Color(0.85f, 0.35f, 0.15f, 0.40f);
+            ApplyTransparentGlow(outer.GetComponent<Renderer>(), litShader, outerCol, new Color(0.85f, 0.35f, 0.15f) * 1.2f);
             _outerRing = outer.transform;
         }
 
-        private static void ApplyGlow(Renderer r, Shader shader, Color emission)
+        private static void ApplyTransparentGlow(Renderer r, Shader shader, Color baseColor, Color emission)
         {
             if (r == null || shader == null) return;
             var mat = new Material(shader);
-            mat.color = emission;
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // URP Transparent
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f); // Alpha
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+            mat.color = baseColor;
             mat.EnableKeyword("_EMISSION");
             mat.SetColor("_EmissionColor", emission);
             r.material = mat;

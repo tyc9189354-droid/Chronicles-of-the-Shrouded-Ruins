@@ -12,17 +12,18 @@ namespace ShroudedRuins.View
     /// </summary>
     public sealed class WildBeastSpawner : MonoBehaviour
     {
-        [SerializeField] private int maxActiveBeasts = 8;
-        [SerializeField] private float spawnInterval = 6f;
-        [SerializeField] private float minRadiusFromVillage = 38f;
-        [SerializeField] private float maxRadiusFromVillage = 140f;
+        [SerializeField] private int maxActiveBeasts = 14;
+        [SerializeField] private float spawnInterval = 5f;
+        [SerializeField] private float minRadiusFromVillage = 42f;
+        [SerializeField] private float maxRadiusFromVillage = 320f;
 
         [Header("External 3D Monster Prefabs (Quaternius / RPG Monster Duo / Rock Golem)")]
         [SerializeField] private GameObject[] monsterVisualPrefabs;
 
         private static readonly string[] BeastNames =
         {
-            "赤焰凶獸", "大荒凶狼", "青鱗莽牛", "太古遺種・狻猊幼獸", "鐵背魔猿", "紫雲翼虎"
+            "赤焰凶獸", "大荒凶狼", "青鱗莽牛", "太古遺種・狻猊幼獸", "鐵背魔猿", "紫雲翼虎",
+            "熔岩炎獸", "雪原冰狼", "靈湖玄龜", "荒漠石傀儡"
         };
 
         private readonly List<GameObject> _activeBeasts = new List<GameObject>();

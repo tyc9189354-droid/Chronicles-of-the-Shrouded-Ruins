@@ -20,7 +20,9 @@ namespace ShroudedRuins.Systems
             public float Health;
             public float MaxQi;
             public float Qi;
+            public float AttackPower;
             public float Defense;
+            public int RealmLevel;
 
             public CombatState State = CombatState.Idle;
             public float StateTimer;
@@ -58,9 +60,10 @@ namespace ShroudedRuins.Systems
             _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         }
 
-        public void RegisterActor(EntityId id, float maxHealth, float maxQi, float defense)
+        public void RegisterActor(EntityId id, float maxHealth, float maxQi, float defense, int realmLevel = 0, float attackPower = 0f)
         {
             if (!id.IsValid) return;
+            int realm = Math.Max(0, realmLevel);
             _actors[id] = new CombatActor
             {
                 Id = id,
@@ -68,7 +71,9 @@ namespace ShroudedRuins.Systems
                 Health = Math.Max(1f, maxHealth),
                 MaxQi = Math.Max(0f, maxQi),
                 Qi = Math.Max(0f, maxQi),
-                Defense = Math.Max(0f, defense)
+                AttackPower = Math.Max(0f, attackPower),
+                Defense = Math.Max(0f, defense),
+                RealmLevel = realm
             };
         }
 
@@ -114,13 +119,21 @@ namespace ShroudedRuins.Systems
         public float GetMaxHealth(EntityId id) => _actors.TryGetValue(id, out var actor) ? actor.MaxHealth : 0f;
         public float GetQi(EntityId id) => _actors.TryGetValue(id, out var actor) ? actor.Qi : 0f;
 
+        public float GetAttackPower(EntityId id) => _actors.TryGetValue(id, out var actor) ? actor.AttackPower : 0f;
+        public float GetDefense(EntityId id) => _actors.TryGetValue(id, out var actor) ? actor.Defense : 0f;
+        public int GetRealmLevel(EntityId id) => _actors.TryGetValue(id, out var actor) ? actor.RealmLevel : 0;
+
         public void UpgradeActorRealmStats(EntityId id, int newRealmLevel)
         {
             if (!_actors.TryGetValue(id, out var actor) || actor.Health <= 0f) return;
-            float newMaxHp = 200f + Math.Max(0, newRealmLevel) * 65f;
-            float newMaxQi = 100f + Math.Max(0, newRealmLevel) * 20f;
+            int realm = Math.Max(0, newRealmLevel);
+            float newMaxHp = 200f + realm * 65f;
+            float newMaxQi = 100f + realm * 20f;
             float hpGain = Math.Max(0f, newMaxHp - actor.MaxHealth);
 
+            actor.RealmLevel = realm;
+            actor.AttackPower = ModifierPipeline.ComputeRealmAttackPower(realm);
+            actor.Defense = ModifierPipeline.ComputeRealmDefense(realm);
             actor.MaxHealth = newMaxHp;
             actor.Health = Math.Min(actor.MaxHealth, actor.Health + hpGain);
             actor.MaxQi = newMaxQi;
@@ -236,14 +249,25 @@ namespace ShroudedRuins.Systems
             if (target.Health <= 0f) return;
 
             target.InCombatTimer = CombatGraceDuration;
-            if (_actors.TryGetValue(report.AttackerId, out var attacker))
+            CombatActor attacker = null;
+            if (report.AttackerId.IsValid && _actors.TryGetValue(report.AttackerId, out attacker))
             {
                 attacker.InCombatTimer = CombatGraceDuration;
             }
 
             float dmgMult = report.ResolvedStats.DamageMultiplier > 0f ? report.ResolvedStats.DamageMultiplier : 1f;
             float baseDmg = report.BaseDamage > 0f ? report.BaseDamage : (techniqueAsset != null ? techniqueAsset.BaseParams.BaseDamage : 10f);
-            float finalDamage = ModifierPipeline.ComputeHitDamage(baseDmg, dmgMult, report.CenterDistanceRatio, techniqueAsset, target.Defense);
+            bool hasAttacker = attacker != null;
+            float finalDamage = ModifierPipeline.ComputeHitDamage(
+                baseDmg,
+                dmgMult,
+                report.CenterDistanceRatio,
+                techniqueAsset,
+                target.Defense,
+                hasAttacker ? attacker.AttackPower : 0f,
+                hasAttacker ? attacker.RealmLevel : 0,
+                target.RealmLevel,
+                applyRealmSuppression: hasAttacker);
 
             target.Health = Math.Max(0f, target.Health - finalDamage);
 

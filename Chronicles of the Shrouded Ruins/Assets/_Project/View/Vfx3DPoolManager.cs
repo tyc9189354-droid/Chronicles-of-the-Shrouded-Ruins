@@ -97,7 +97,8 @@ namespace ShroudedRuins.View
                 var item = _active[i];
                 item.Remaining -= dt;
                 float t = 1f - Mathf.Clamp01(item.Remaining / Mathf.Max(0.01f, item.Duration));
-                float alpha = 1f - (t * t);
+                float maxAlpha = item.IsFormation ? 0.42f : 0.60f;
+                float alpha = (1f - (t * t)) * maxAlpha;
 
                 if (item.MoveVelocity != Vector3.zero)
                 {
@@ -299,7 +300,7 @@ namespace ShroudedRuins.View
 
             if (burst.RingRenderer != null && burst.RingRenderer.material != null)
             {
-                SetFadeColor(burst.RingRenderer.material, color, 1f);
+                SetFadeColor(burst.RingRenderer.material, color, isFormation ? 0.42f : 0.60f);
             }
 
             if (burst.SlashTransform != null)
@@ -307,7 +308,7 @@ namespace ShroudedRuins.View
                 burst.SlashTransform.gameObject.SetActive(isSlash);
                 if (isSlash && burst.SlashRenderer != null && burst.SlashRenderer.material != null)
                 {
-                    SetFadeColor(burst.SlashRenderer.material, color * 1.5f, 1f);
+                    SetFadeColor(burst.SlashRenderer.material, color * 1.5f, 0.60f);
                 }
             }
 
@@ -411,12 +412,10 @@ namespace ShroudedRuins.View
             innerRing.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             Destroy(innerRing.GetComponent<Collider>());
             var innerRenderer = innerRing.GetComponent<Renderer>();
-            if (innerRenderer != null && _litShader != null)
+            if (innerRenderer != null)
             {
-                var iMat = new Material(_litShader);
-                iMat.color = new Color(0.95f, 0.78f, 0.25f, 0.8f);
-                iMat.EnableKeyword("_EMISSION");
-                iMat.SetColor("_EmissionColor", new Color(0.95f, 0.75f, 0.25f) * 2.0f);
+                var iMat = CreateAdditiveVfxMaterial();
+                SetFadeColor(iMat, new Color(0.95f, 0.78f, 0.25f), 0.40f);
                 innerRenderer.material = iMat;
             }
             innerRing.SetActive(false);

@@ -91,15 +91,7 @@ namespace ShroudedRuins.Engine
 
             var renderer = ring.GetComponent<Renderer>();
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (renderer != null && litShader != null)
-            {
-                var mat = new Material(litShader);
-                Color warnColor = new Color(0.95f, 0.18f, 0.28f);
-                mat.color = warnColor;
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", warnColor * 2.2f);
-                renderer.material = mat;
-            }
+            ApplyTransparentMaterial(renderer, litShader, new Color(0.95f, 0.18f, 0.28f, 0.32f), new Color(0.95f, 0.18f, 0.28f) * 1.4f);
 
             _strikes.Add(new ActiveStrike
             {
@@ -189,17 +181,28 @@ namespace ShroudedRuins.Engine
 
             var r = beam.GetComponent<Renderer>();
             Shader litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (r != null && litShader != null)
-            {
-                var mat = new Material(litShader);
-                Color boltColor = new Color(0.75f, 0.55f, 1.0f);
-                mat.color = boltColor;
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", boltColor * 5.0f);
-                r.material = mat;
-            }
+            ApplyTransparentMaterial(r, litShader, new Color(0.75f, 0.55f, 1.0f, 0.55f), new Color(0.75f, 0.55f, 1.0f) * 3.0f);
 
             Destroy(beam, 0.18f);
+        }
+
+        private static void ApplyTransparentMaterial(Renderer r, Shader shader, Color baseColor, Color emission)
+        {
+            if (r == null || shader == null) return;
+            var mat = new Material(shader);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+            mat.color = baseColor;
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", emission);
+            r.material = mat;
         }
     }
 }

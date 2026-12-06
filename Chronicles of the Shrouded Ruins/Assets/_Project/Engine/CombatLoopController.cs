@@ -187,7 +187,7 @@ namespace ShroudedRuins.Engine
         {
             if (_combatSystem == null || _playerActor == null) return;
             int mastery = GetPlayerMastery(primaryTechnique.Id);
-            _combatSystem.TryStartAttackOrCharge(_playerActor.Id, primaryTechnique, realmTier: 0, masteryLevel: mastery);
+            _combatSystem.TryStartAttackOrCharge(_playerActor.Id, primaryTechnique, realmTier: GetPlayerHighestRealm(), masteryLevel: mastery);
         }
 
         public void OnPlayerAttackReleased()
@@ -201,7 +201,13 @@ namespace ShroudedRuins.Engine
             if (_combatSystem == null || _playerActor == null) return;
             Vector3 targetPos = _playerActor.transform.position + _playerActor.transform.forward * 3.0f;
             int mastery = GetPlayerMastery(formationTechnique.Id);
-            _combatSystem.TryPlaceFormation(_playerActor.Id, formationTechnique, targetPos, realmTier: 0, masteryLevel: mastery);
+            _combatSystem.TryPlaceFormation(_playerActor.Id, formationTechnique, targetPos, realmTier: GetPlayerHighestRealm(), masteryLevel: mastery);
+        }
+
+        private int GetPlayerHighestRealm()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            return ctx != null ? ctx.StateStore.Snapshot.GetMaxRealmLevel() : 0;
         }
 
         public void HealPlayer(float amount)
@@ -244,7 +250,13 @@ namespace ShroudedRuins.Engine
                 InitializePairAffinitiesForNewActor(beastActor);
             }
 
-            _combatSystem.RegisterActor(beastActor.Id, maxHealth: enemyHp, maxQi: 100f + realm * 15f, defense: 5f + realm * 2f);
+            _combatSystem.RegisterActor(
+                beastActor.Id,
+                maxHealth: enemyHp,
+                maxQi: 100f + realm * 15f,
+                defense: ModifierPipeline.ComputeRealmDefense(realm),
+                realmLevel: realm,
+                attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
             _enemyAiSystem.RegisterEnemy(beastActor.Id, aggroRadius: 15f, attackRange: 2.4f, moveSpeed: 3.6f, attackInterval: 2.1f, affinityKey: affKey);
         }
 
@@ -296,7 +308,13 @@ namespace ShroudedRuins.Engine
                     _allCombatActorIds.Add(actor.Id);
                     _actorRealms[actor.Id] = 0;
                     _actorMaxHealth[actor.Id] = 200f;
-                    _combatSystem.RegisterActor(actor.Id, maxHealth: 200f, maxQi: 100f, defense: 10f);
+                    _combatSystem.RegisterActor(
+                        actor.Id,
+                        maxHealth: 200f,
+                        maxQi: 100f,
+                        defense: ModifierPipeline.ComputeRealmDefense(0),
+                        realmLevel: 0,
+                        attackPower: ModifierPipeline.ComputeRealmAttackPower(0));
                     _enemyAiSystem.SetPlayerId(actor.Id);
                     _npcFactionAi.SetPlayerId(actor.Id);
                 }
@@ -309,12 +327,19 @@ namespace ShroudedRuins.Engine
                     _actorRealms[actor.Id] = realm;
                     _actorMaxHealth[actor.Id] = npcHp;
                     _actorCultivationExp[actor.Id] = 0f;
-                    _combatSystem.RegisterActor(actor.Id, maxHealth: npcHp, maxQi: 100f + realm * 20f, defense: 8f + realm * 2f);
+                    _combatSystem.RegisterActor(
+                        actor.Id,
+                        maxHealth: npcHp,
+                        maxQi: 100f + realm * 20f,
+                        defense: ModifierPipeline.ComputeRealmDefense(realm),
+                        realmLevel: realm,
+                        attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
 
                     bool isLiuShen = actor.Role == ActorRole.LiuShen;
                     if (isLiuShen)
                     {
                         _npcFactionAi.SetLiuShenBarrier(actor.transform.position, 30f);
+                        EnsureBarrierRingTransparent(actor.transform);
                     }
                     _npcFactionAi.RegisterNpc(actor.Id, actor.NpcKey, isLiuShen);
                 }
@@ -329,7 +354,13 @@ namespace ShroudedRuins.Engine
                     _actorCultivationExp[actor.Id] = 0f;
                     string affKey = $"beast_{actor.Id.Value}";
                     ctx?.StateStore.SetNpcAffinity(affKey, -20);
-                    _combatSystem.RegisterActor(actor.Id, maxHealth: enemyHp, maxQi: 100f, defense: 5f + realm * 2f);
+                    _combatSystem.RegisterActor(
+                        actor.Id,
+                        maxHealth: enemyHp,
+                        maxQi: 100f,
+                        defense: ModifierPipeline.ComputeRealmDefense(realm),
+                        realmLevel: realm,
+                        attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
                     _enemyAiSystem.RegisterEnemy(actor.Id, aggroRadius: 14f, attackRange: 2.3f, moveSpeed: 3.5f, attackInterval: 2.2f, affinityKey: affKey);
                 }
             }
@@ -406,6 +437,28 @@ namespace ShroudedRuins.Engine
 
             var field = go.AddComponent<FormationFieldController>();
             field.Initialize(evt.OwnerId, evt.TechniqueId, evt.Radius, evt.Duration, tickDamage: 12f, _combatSystem);
+        }
+
+        private static void EnsureBarrierRingTransparent(Transform liuShenTransform)
+        {
+            if (liuShenTransform == null) return;
+            var ring = liuShenTransform.Find("LiuShen_VillageBarrierRing");
+            if (ring == null) return;
+            var r = ring.GetComponent<Renderer>();
+            if (r == null || r.material == null) return;
+
+            var mat = r.material;
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            Color col = new Color(0.20f, 0.80f, 0.45f, 0.18f);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+            mat.color = col;
         }
 
         private void OnSoulDissipated(SoulDissipatedEvent evt)

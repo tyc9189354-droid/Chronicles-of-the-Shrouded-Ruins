@@ -154,5 +154,53 @@ namespace ShroudedRuins.Tests.EditMode
             Assert.IsTrue(store.Snapshot.Techniques.TryGetValue("tech_slash", out var state));
             Assert.AreEqual(1, state.MasteryLevel);
         }
+
+        [Test]
+        public void RealmScaling_AttackDefenseAndRealmGapCrushing()
+        {
+            var clock = new GameClock();
+            var bus = new EventBus();
+            var store = new GameStateStore();
+            var combat = new ActionCombatSystem(clock, bus, store);
+
+            var lowActor = new EntityId(1);
+            var highActor = new EntityId(2);
+            combat.RegisterActor(lowActor, 1000f, 100f, ModifierPipeline.ComputeRealmDefense(1), realmLevel: 1, attackPower: ModifierPipeline.ComputeRealmAttackPower(1));
+            combat.RegisterActor(highActor, 1000f, 100f, ModifierPipeline.ComputeRealmDefense(6), realmLevel: 6, attackPower: ModifierPipeline.ComputeRealmAttackPower(6));
+
+            // Attack & defense scale when upgrading realm
+            float prevAtk = combat.GetAttackPower(lowActor);
+            float prevDef = combat.GetDefense(lowActor);
+            combat.UpgradeActorRealmStats(lowActor, 2);
+            Assert.Greater(combat.GetAttackPower(lowActor), prevAtk);
+            Assert.Greater(combat.GetDefense(lowActor), prevDef);
+
+            // Reset lowActor back to realm 1 for crushing comparison against realm 6
+            combat.UpgradeActorRealmStats(lowActor, 1);
+
+            float highHpBefore = combat.GetHealth(highActor);
+            combat.SubmitHitReport(new HitReport
+            {
+                AttackerId = lowActor,
+                TargetId = highActor,
+                BaseDamage = 20f,
+                CenterDistanceRatio = 0f,
+                Nature = DamageNature.PeriodicField
+            });
+            float lowOnHighDmg = highHpBefore - combat.GetHealth(highActor);
+
+            float lowHpBefore = combat.GetHealth(lowActor);
+            combat.SubmitHitReport(new HitReport
+            {
+                AttackerId = highActor,
+                TargetId = lowActor,
+                BaseDamage = 20f,
+                CenterDistanceRatio = 0f,
+                Nature = DamageNature.PeriodicField
+            });
+            float highOnLowDmg = lowHpBefore - combat.GetHealth(lowActor);
+
+            Assert.Greater(highOnLowDmg, lowOnHighDmg * 10f);
+        }
     }
 }
