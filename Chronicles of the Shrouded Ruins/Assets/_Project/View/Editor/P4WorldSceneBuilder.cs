@@ -1525,12 +1525,82 @@ namespace ShroudedRuins.View.Editor
             npc.transform.position = pos;
 
             var col = npc.AddComponent<CapsuleCollider>();
-            col.height = 6.0f;
-            col.radius = 1.2f;
-            col.center = new Vector3(0f, 3.0f, 0f);
+            col.height = 8.6f;
+            col.radius = 1.45f;
+            col.center = new Vector3(0f, 4.3f, 0f);
 
-            CreatePart(npc.transform, PrimitiveType.Cylinder, "CharredTrunk", new Vector3(0f, 2.8f, 0f), new Vector3(1.6f, 2.8f, 1.6f), new Color(0.10f, 0.09f, 0.08f), litShader);
-            CreatePart(npc.transform, PrimitiveType.Sphere, "WillowEmeraldCrown", new Vector3(0f, 5.8f, 0f), new Vector3(3.4f, 2.2f, 3.4f), new Color(0.22f, 0.85f, 0.45f), litShader, new Color(0.25f, 0.95f, 0.48f) * 1.8f);
+            // Tall lightning-struck half-trunk using TerrainSampleAssets bark material
+            var trunkGo = new GameObject("LiuShen_LightningSplitTrunk");
+            trunkGo.transform.SetParent(npc.transform, false);
+            trunkGo.AddComponent<MeshFilter>().sharedMesh =
+                ProceduralMeshLibrary.CreateLightningSplitTrunkMesh(18, 12, 1.55f, 0.92f, 8.6f);
+            var trunkRenderer = trunkGo.AddComponent<MeshRenderer>();
+            var sampleBarkMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TerrainSampleAssets/Prefabs/Trees/Conifer/Materials/Conifer_Bark.mat")
+                             ?? AssetDatabase.LoadAssetAtPath<Material>("Assets/TerrainSampleAssets/Prefabs/Trees/Cypress/Materials/Cypress_Bark.mat");
+            if (sampleBarkMat != null)
+            {
+                var charredMat = new Material(sampleBarkMat);
+                if (litShader != null && (charredMat.shader == null || !charredMat.shader.name.StartsWith("Universal Render Pipeline/", System.StringComparison.Ordinal)))
+                {
+                    Texture barkTex = charredMat.HasProperty("_BaseColorMap") ? charredMat.GetTexture("_BaseColorMap")
+                                    : (charredMat.HasProperty("_BaseMap") ? charredMat.GetTexture("_BaseMap") : null);
+                    Texture barkNorm = charredMat.HasProperty("_NormalMap") ? charredMat.GetTexture("_NormalMap")
+                                     : (charredMat.HasProperty("_BumpMap") ? charredMat.GetTexture("_BumpMap") : null);
+                    charredMat.shader = litShader;
+                    if (barkTex != null && charredMat.HasProperty("_BaseMap")) charredMat.SetTexture("_BaseMap", barkTex);
+                    if (barkNorm != null && charredMat.HasProperty("_BumpMap")) charredMat.SetTexture("_BumpMap", barkNorm);
+                }
+                Color darkChar = new Color(0.24f, 0.20f, 0.17f);
+                charredMat.color = darkChar;
+                if (charredMat.HasProperty("_BaseColor")) charredMat.SetColor("_BaseColor", darkChar);
+                trunkRenderer.sharedMaterial = charredMat;
+            }
+            else
+            {
+                ApplyMat(trunkRenderer, new Color(0.14f, 0.11f, 0.09f), litShader);
+            }
+
+            // Overgrown altar rocks & ferns from TerrainSampleAssets around the roots
+            var rootRocks = LoadEnvPrefabs(
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_Overgrown_A.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Rocks/Rock_Overgrown_B.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Fern_A.prefab");
+            var rootRng = new System.Random(777);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * (Mathf.PI * 2f / 6f);
+                TrySpawnEnvPrefab(npc.transform, rootRocks, rootRng, $"LiuShen_RootStone_{i}",
+                    new Vector3(Mathf.Cos(a) * 2.15f, 0f, Mathf.Sin(a) * 2.15f), 0.9f + (i % 2) * 0.35f);
+            }
+
+            // Single radiant emerald willow branch growing from the shattered side + drooping willow tendrils
+            var branchRoot = new GameObject("LiuShen_EmeraldWillowBranch");
+            branchRoot.transform.SetParent(npc.transform, false);
+            branchRoot.transform.localPosition = new Vector3(0.85f, 5.4f, 0.3f);
+
+            var branchLimb = CreatePart(branchRoot.transform, PrimitiveType.Cylinder, "WillowBough",
+                new Vector3(1.1f, 0.45f, 0f), new Vector3(0.26f, 1.45f, 0.26f),
+                new Color(0.18f, 0.48f, 0.26f), litShader, new Color(0.18f, 0.85f, 0.42f) * 0.7f);
+            branchLimb.transform.localRotation = Quaternion.Euler(0f, 0f, -64f);
+
+            var foliagePool = LoadEnvPrefabs("Assets/TerrainSampleAssets/Prefabs/Bush_A.prefab");
+            if (!TrySpawnEnvPrefab(branchRoot.transform, foliagePool, rootRng, "WillowFoliageCrown", new Vector3(1.85f, 0.85f, 0f), 1.45f))
+            {
+                CreatePart(branchRoot.transform, PrimitiveType.Sphere, "WillowEmeraldCrown",
+                    new Vector3(1.85f, 0.85f, 0f), new Vector3(2.4f, 1.5f, 2.4f),
+                    new Color(0.20f, 0.82f, 0.44f), litShader, new Color(0.25f, 0.95f, 0.48f) * 1.4f);
+            }
+
+            for (int i = 0; i < 14; i++)
+            {
+                float ta = i * (Mathf.PI * 2f / 14f);
+                float tr = 0.55f + (i % 3) * 0.38f;
+                float len = 1.6f + (i % 4) * 0.45f;
+                CreatePart(branchRoot.transform, PrimitiveType.Cylinder, $"WillowTendril_{i}",
+                    new Vector3(1.85f + Mathf.Cos(ta) * tr, 0.65f - len * 0.5f, Mathf.Sin(ta) * tr),
+                    new Vector3(0.045f, len * 0.5f, 0.045f),
+                    new Color(0.24f, 0.90f, 0.48f), litShader, new Color(0.28f, 0.98f, 0.52f) * 1.9f);
+            }
 
             // Liu Shen Village Protective Barrier visual ring (radius 30m) — Semi-transparent
             var barrierRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -1548,7 +1618,7 @@ namespace ShroudedRuins.View.Editor
             npc.AddComponent<HitboxDriver>();
             var overhead = npc.AddComponent<EnemyOverheadTag>();
             SetSerializedField(overhead, "actorTag", npcTag);
-            SetSerializedField(overhead, "offset", new Vector3(0f, 7.6f, 0f));
+            SetSerializedField(overhead, "offset", new Vector3(0f, 9.8f, 0f));
 
             var interactable = npc.AddComponent<KarmaNpcInteractable>();
             interactable.ConfigureNpc("npc_liushen", "祭靈・柳神", "大荒萬靈皆有因果，你既入石村，當守本心。若往時間長河，切莫迷失歲月。");

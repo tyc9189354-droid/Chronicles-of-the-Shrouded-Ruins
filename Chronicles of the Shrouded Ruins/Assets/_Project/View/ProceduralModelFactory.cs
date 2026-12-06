@@ -246,6 +246,72 @@ namespace ShroudedRuins.View
             return mesh;
         }
 
+        public static Mesh CreateLightningSplitTrunkMesh(int sides, int rings, float bottomRadius, float topRadius, float height)
+        {
+            var mesh = new Mesh { name = "Proc_LightningSplitTrunk" };
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+
+            for (int r = 0; r <= rings; r++)
+            {
+                float v = r / (float)rings;
+                float rootFlare = Mathf.Pow(1f - v, 3.2f) * 0.65f;
+                float baseRadius = Mathf.Lerp(bottomRadius, topRadius, v) + rootFlare;
+
+                for (int s = 0; s <= sides; s++)
+                {
+                    float u = s / (float)sides;
+                    float angle = u * Mathf.PI * 2f;
+
+                    // Fluted root ridges & gnarled bark
+                    float barkRidge = Mathf.Sin(angle * 5f + v * 2.2f) * (0.12f * (1f - v * 0.5f));
+                    float rad = baseRadius + barkRidge;
+
+                    // Asymmetrical lightning-struck jagged half-trunk cut at the top
+                    float splitBias = Mathf.Sin(angle - 0.6f) * 0.24f + Mathf.Cos(angle * 3f) * 0.08f + Mathf.Sin(angle * 7f) * 0.04f;
+                    float localMaxH = height * Mathf.Clamp(0.72f + splitBias, 0.42f, 1.0f);
+                    float y = v * localMaxH;
+
+                    verts.Add(new Vector3(Mathf.Cos(angle) * rad, y, Mathf.Sin(angle) * rad));
+                    uvs.Add(new Vector2(u * 2f, v * 3f));
+                }
+            }
+
+            int stride = sides + 1;
+            for (int r = 0; r < rings; r++)
+            {
+                for (int s = 0; s < sides; s++)
+                {
+                    int a = r * stride + s;
+                    int b = (r + 1) * stride + s;
+                    int c = (r + 1) * stride + (s + 1);
+                    int d = r * stride + (s + 1);
+                    tris.Add(a); tris.Add(b); tris.Add(d);
+                    tris.Add(b); tris.Add(c); tris.Add(d);
+                }
+            }
+
+            // Cap top with dark charred hollow depression
+            int topRingStart = rings * stride;
+            int centerIdx = verts.Count;
+            verts.Add(new Vector3(0f, height * 0.52f, 0f));
+            uvs.Add(new Vector2(0.5f, 0.5f));
+            for (int s = 0; s < sides; s++)
+            {
+                tris.Add(topRingStart + s);
+                tris.Add(centerIdx);
+                tris.Add(topRingStart + s + 1);
+            }
+
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         public static Mesh CreateCrescentSlashMesh(int segments, float innerRadius, float outerRadius, float arcDegrees)
         {
             var mesh = new Mesh { name = "Proc_CrescentSlash" };
