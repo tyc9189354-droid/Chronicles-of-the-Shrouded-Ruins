@@ -53,6 +53,10 @@ namespace ShroudedRuins.View
         private readonly Dictionary<GameObject, Queue<PooledPrefabInstance>> _prefabPools = new Dictionary<GameObject, Queue<PooledPrefabInstance>>();
         private readonly List<PooledPrefabInstance> _activePrefabs = new List<PooledPrefabInstance>();
         private readonly Dictionary<int, Transform> _actorCache = new Dictionary<int, Transform>();
+        private readonly Dictionary<int, float> _chargingTimers = new Dictionary<int, float>();
+        private readonly HashSet<int> _chargeBurstSpawned = new HashSet<int>();
+        private readonly HashSet<int> _activeTechniqueAttackers = new HashSet<int>();
+        private readonly List<int> _chargingKeysBuffer = new List<int>();
         private Shader _particleShader;
         private Shader _litShader;
 
@@ -92,6 +96,27 @@ namespace ShroudedRuins.View
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (_chargingTimers.Count > 0)
+            {
+                _chargingKeysBuffer.Clear();
+                foreach (var kv in _chargingTimers) _chargingKeysBuffer.Add(kv.Key);
+                for (int i = 0; i < _chargingKeysBuffer.Count; i++)
+                {
+                    int actorId = _chargingKeysBuffer[i];
+                    float elapsed = _chargingTimers[actorId] + dt;
+                    _chargingTimers[actorId] = elapsed;
+                    if (elapsed >= 0.22f && !_chargeBurstSpawned.Contains(actorId))
+                    {
+                        _chargeBurstSpawned.Add(actorId);
+                        Transform actor = FindActorTransform(new EntityId(actorId));
+                        if (actor != null)
+                        {
+                            SpawnBurst(actor.position + Vector3.up * 0.25f, new Color(0.35f, 0.85f, 1.0f), 0.48f);
+                        }
+                    }
+                }
+            }
+
             for (int i = _active.Count - 1; i >= 0; i--)
             {
                 var item = _active[i];
@@ -176,8 +201,28 @@ namespace ShroudedRuins.View
             }
         }
 
+        private static bool IsBasicAttackId(string techniqueId)
+        {
+            return string.IsNullOrEmpty(techniqueId)
+                || techniqueId == "tech_enemy_claw"
+                || techniqueId == "tech_basic_attack"
+                || techniqueId == "tech_primary_baoshu";
+        }
+
+        private static bool IsTechniqueVfxAttack(string techniqueId, ResolvedTechniqueStats stats)
+        {
+            return !IsBasicAttackId(techniqueId);
+        }
+
         private void OnAttackExecution(AttackExecutionRequestedEvent evt)
         {
+            if (!IsTechniqueVfxAttack(evt.TechniqueId, evt.Stats))
+            {
+                _activeTechniqueAttackers.Remove(evt.AttackerId.Value);
+                return;
+            }
+
+            _activeTechniqueAttackers.Add(evt.AttackerId.Value);
             Transform attacker = FindActorTransform(evt.AttackerId);
             if (attacker == null) return;
 
@@ -193,17 +238,32 @@ namespace ShroudedRuins.View
 
         private void OnCombatStateChanged(CombatStateChangedEvent evt)
         {
-            if (evt.NewState != CombatState.Charging) return;
-            Transform actor = FindActorTransform(evt.ActorId);
-            if (actor == null) return;
+            if (evt.NewState == CombatState.Charging)
+            {
+                if (!IsBasicAttackId(evt.TechniqueId))
+                {
+                    _chargingTimers[evt.ActorId.Value] = 0f;
+                    _chargeBurstSpawned.Remove(evt.ActorId.Value);
+                }
+                return;
+            }
 
-            SpawnBurst(actor.position + Vector3.up * 0.25f, new Color(0.35f, 0.85f, 1.0f), 0.48f);
+            _chargingTimers.Remove(evt.ActorId.Value);
+            _chargeBurstSpawned.Remove(evt.ActorId.Value);
+            if (evt.NewState == CombatState.Idle || evt.NewState == CombatState.Staggered)
+            {
+                _activeTechniqueAttackers.Remove(evt.ActorId.Value);
+            }
         }
 
         private void OnHitResolved(HitResolvedEvent evt)
         {
             if (evt.Nature == DamageNature.DirectHit)
             {
+                bool isTechniqueHit = evt.TechniqueId == "liushen_barrier_strike"
+                    || _activeTechniqueAttackers.Contains(evt.AttackerId.Value);
+                if (!isTechniqueHit) return;
+
                 Vector3 dir = evt.KnockbackDirection.sqrMagnitude > 0.01f ? evt.KnockbackDirection.normalized : Vector3.forward;
                 Quaternion rot = Quaternion.LookRotation(dir, Vector3.up) * Quaternion.Euler(0f, 0f, Random.Range(-35f, 35f));
                 SpawnPrefabOrFallback(directHitVfxPrefab, evt.HitPoint, new Color(1.0f, 0.55f, 0.16f), 0.75f, 0.42f, isSlash: true, rotation: rot);

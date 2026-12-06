@@ -40,6 +40,22 @@ namespace ShroudedRuins.View
         private CombatLoopController _combatLoop;
         private Shader _litShader;
 
+        private void Awake()
+        {
+            // Ensure any static scene-placed beasts near Stone Village (< 110m) are clamped to realmless (0)
+            var existingActors = FindObjectsByType<EntityActorTag>(FindObjectsSortMode.None);
+            for (int i = 0; i < existingActors.Length; i++)
+            {
+                var actor = existingActors[i];
+                if (actor == null || actor.Role != ActorRole.Beast) continue;
+                Vector2 p2 = new Vector2(actor.transform.position.x, actor.transform.position.z);
+                if (p2.magnitude < 110f && actor.RealmLevel > 0)
+                {
+                    actor.SetRealmLevel(0);
+                }
+            }
+        }
+
         private void Start()
         {
             _combatLoop = FindFirstObjectByType<CombatLoopController>();
@@ -113,7 +129,14 @@ namespace ShroudedRuins.View
         {
             Vector2 p2 = new Vector2(pos.x, pos.z);
             float distFromVillage = p2.magnitude;
-            float distFactor = Mathf.Clamp01((distFromVillage - 45f) / 300f);
+
+            // Strict Stone Village safe-zone cap: no strong beasts near Stone Village
+            if (distFromVillage < 110f)
+            {
+                return 0;
+            }
+
+            float distFactor = Mathf.Clamp01((distFromVillage - 110f) / 240f);
 
             float minBiomeDist = float.MaxValue;
             for (int i = 0; i < BiomeCenters.Length; i++)
@@ -123,13 +146,13 @@ namespace ShroudedRuins.View
             }
             float biomeCoreFactor = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 135f, minBiomeDist));
 
-            if (distFromVillage < 95f && biomeCoreFactor < 0.2f)
+            if (distFromVillage < 160f)
             {
-                return Random.value < 0.85f ? 0 : 1;
+                return Random.value < 0.65f ? 0 : 1;
             }
 
             float threat = distFactor * 0.65f + biomeCoreFactor * 0.55f;
-            return Mathf.Clamp(Mathf.RoundToInt(threat * 11f) + Random.Range(-1, 2), 0, 12);
+            return Mathf.Clamp(Mathf.RoundToInt(threat * 11f) + Random.Range(-1, 2), 1, 12);
         }
 
         private void SpawnRandomBeast()
@@ -157,7 +180,6 @@ namespace ShroudedRuins.View
 
             var beast = new GameObject($"WildBeast_{beastName}_R{realmLevel}");
             beast.transform.SetParent(transform, false);
-            beast.transform.position = pos;
             beast.transform.localScale = Vector3.one * scale;
 
             var col = beast.AddComponent<CapsuleCollider>();
@@ -170,6 +192,13 @@ namespace ShroudedRuins.View
             {
                 ProceduralModelFactory.BuildStylizedBeast(beast.transform, beastName, realmLevel, _litShader);
             }
+
+            if (terrain != null)
+            {
+                float footOffset = (usedExternalModel ? 1.0f : 0.95f) * scale;
+                pos.y = terrain.SampleHeight(pos) + terrain.transform.position.y + footOffset;
+            }
+            beast.transform.position = pos;
 
             var tag = beast.AddComponent<EntityActorTag>();
             tag.ConfigureActor(ActorRole.Beast, realmLevel, string.Empty, beastName);

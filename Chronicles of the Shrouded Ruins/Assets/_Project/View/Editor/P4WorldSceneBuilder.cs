@@ -108,9 +108,9 @@ namespace ShroudedRuins.View.Editor
             // Wild Beasts outside Stone Village in the Great Wilderness hunting grounds + Dynamic Spawner
             daHuangRoot.AddComponent<WildBeastSpawner>();
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_CrimsonFlame", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 56f) + 1.0f, 56f), litShader, realmLevel: 0);
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_WildWolf", new Vector3(28f, SampleTerrainY(daHuangTerrain, 28f, 78f) + 1.0f, 78f), litShader, realmLevel: 4);
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_IronOx", new Vector3(-34f, SampleTerrainY(daHuangTerrain, -34f, 82f) + 1.0f, 82f), litShader, realmLevel: 6);
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_AncientRemnant", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 125f) + 1.0f, 125f), litShader, realmLevel: 10);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_WildWolf", new Vector3(28f, SampleTerrainY(daHuangTerrain, 28f, 78f) + 1.0f, 78f), litShader, realmLevel: 0);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_IronOx", new Vector3(-110f, SampleTerrainY(daHuangTerrain, -110f, 165f) + 1.0f, 165f), litShader, realmLevel: 3);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_AncientRemnant", new Vector3(145f, SampleTerrainY(daHuangTerrain, 145f, 245f) + 1.0f, 245f), litShader, realmLevel: 10);
 
             var beidouRoot = new GameObject("WorldRoot_Beidou");
             Terrain beidouTerrain = BuildSculptedTerrain(beidouRoot.transform, "Beidou", new Color(0.08f, 0.10f, 0.18f), new Color(0.14f, 0.16f, 0.26f));
