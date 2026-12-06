@@ -244,13 +244,16 @@ namespace ShroudedRuins.View.Editor
                 size = new Vector3(worldSize, maxHeight, worldSize)
             };
 
+            Texture2D extHeightmap = LoadReadableHeightmap("Assets/All In One - Heightmaps/Heightmaps/HillsDry/T_HeightMap4k (1).png");
             float[,] heights = new float[res, res];
             for (int z = 0; z < res; z++)
             {
                 for (int x = 0; x < res; x++)
                 {
-                    float wx = originOffset.x + (x / (float)(res - 1)) * worldSize;
-                    float wz = originOffset.z + (z / (float)(res - 1)) * worldSize;
+                    float u = x / (float)(res - 1);
+                    float v = z / (float)(res - 1);
+                    float wx = originOffset.x + u * worldSize;
+                    float wz = originOffset.z + v * worldSize;
 
                     // 1. Central Stone Village basin (0, 0)
                     float villageDist = Vector2.Distance(new Vector2(wx, wz), Vector2.zero);
@@ -293,9 +296,11 @@ namespace ShroudedRuins.View.Editor
 
                     float n1 = Mathf.PerlinNoise((wx + 500f) * 0.0085f, (wz + 500f) * 0.0085f);
                     float n2 = Mathf.PerlinNoise((wx + 1400f) * 0.026f, (wz + 1400f) * 0.026f) * 0.30f;
+                    float extH = extHeightmap != null ? extHeightmap.GetPixelBilinear(u, v).grayscale : n1;
+                    float terrainRelief = Mathf.Lerp(n1, extH, extHeightmap != null ? 0.78f : 0f);
                     float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(420f, 585f, Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz))));
 
-                    float baseH = (n1 * 0.42f + n2 * 0.16f + edgeRim * 0.65f) * mask;
+                    float baseH = (terrainRelief * 0.50f + n2 * 0.14f + edgeRim * 0.58f) * mask;
                     // Basin baseline 2.86m -> lake/river beds ~0.6m so water/lava planes at y=1.95..2.20 never clip terrain
                     float basinLift = 0.026f;
                     float lakeDepression = Mathf.Max(
@@ -403,12 +408,95 @@ namespace ShroudedRuins.View.Editor
                 }
             }
             terrainData.SetAlphamaps(0, 0, splats);
+            PopulateTerrainDetails(terrainData, worldSize, villageSafeRadius: 34f, minWaterHeight: 2.35f);
 
             var terrainGo = Terrain.CreateTerrainGameObject(terrainData);
             terrainGo.name = "Terrain_DaHuang";
             terrainGo.transform.SetParent(parent, false);
             terrainGo.transform.position = originOffset;
-            return terrainGo.GetComponent<Terrain>();
+            var terrain = terrainGo.GetComponent<Terrain>();
+            if (terrain != null) terrain.detailObjectDistance = 140f;
+            return terrain;
+        }
+
+        private static Texture2D LoadReadableHeightmap(string assetPath)
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+            if (tex == null) return null;
+            if (!tex.isReadable)
+            {
+                var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                if (importer != null)
+                {
+                    importer.isReadable = true;
+                    importer.SaveAndReimport();
+                    tex = AssetDatabase.LoadAssetAtPath<Texture2D>(assetPath);
+                }
+            }
+            return tex;
+        }
+
+        private static void PopulateTerrainDetails(TerrainData terrainData, float worldSize, float villageSafeRadius, float minWaterHeight)
+        {
+            string[] detailPaths =
+            {
+                "Assets/TerrainSampleAssets/Prefabs/Details/GrassDry_A.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Details/GrassDry_B.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Details/GrassDry_C.prefab",
+                "Assets/TerrainSampleAssets/Prefabs/Details/Bush_Twig.prefab"
+            };
+
+            var prototypes = new System.Collections.Generic.List<DetailPrototype>();
+            foreach (var p in detailPaths)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+                if (prefab == null) continue;
+                prototypes.Add(new DetailPrototype
+                {
+                    prototype = prefab,
+                    usePrototypeMesh = true,
+                    renderMode = DetailRenderMode.VertexLit,
+                    minWidth = 0.7f,
+                    maxWidth = 1.4f,
+                    minHeight = 0.6f,
+                    maxHeight = 1.3f,
+                    noiseSpread = 0.25f,
+                    healthyColor = new Color(0.85f, 0.88f, 0.70f),
+                    dryColor = new Color(0.75f, 0.65f, 0.42f)
+                });
+            }
+            if (prototypes.Count == 0) return;
+
+            int detailRes = 256;
+            terrainData.SetDetailResolution(detailRes, 16);
+            terrainData.detailPrototypes = prototypes.ToArray();
+
+            var rng = new System.Random(2026);
+            float half = worldSize * 0.5f;
+            for (int layer = 0; layer < prototypes.Count; layer++)
+            {
+                int[,] map = new int[detailRes, detailRes];
+                int maxDensity = layer == 3 ? 2 : 5;
+                float spawnChance = layer == 3 ? 0.14f : 0.48f;
+                for (int y = 0; y < detailRes; y++)
+                {
+                    for (int x = 0; x < detailRes; x++)
+                    {
+                        float nx = x / (float)(detailRes - 1);
+                        float ny = y / (float)(detailRes - 1);
+                        float wx = -half + nx * worldSize;
+                        float wz = -half + ny * worldSize;
+                        if (wx * wx + wz * wz < villageSafeRadius * villageSafeRadius) continue;
+                        if (terrainData.GetSteepness(nx, ny) > 22f) continue;
+                        if (terrainData.GetInterpolatedHeight(nx, ny) < minWaterHeight) continue;
+                        if (rng.NextDouble() < spawnChance)
+                        {
+                            map[y, x] = rng.Next(1, maxDensity + 1);
+                        }
+                    }
+                }
+                terrainData.SetDetailLayer(0, 0, layer, map);
+            }
         }
 
         private static float[,] SmoothHeightmap(float[,] src, int res, int passes)
@@ -966,14 +1054,21 @@ namespace ShroudedRuins.View.Editor
                 size = new Vector3(worldSize, maxHeight, worldSize)
             };
 
+            string extMapPath = eraKey == "Beidou"
+                ? "Assets/All In One - Heightmaps/Heightmaps/CanyonsV1/T_HeightMap4k.png"
+                : "Assets/All In One - Heightmaps/Heightmaps/CanyonsV2/T_HeightMap4k.png";
+            Texture2D extHeightmap = LoadReadableHeightmap(extMapPath);
+
             float seedOffset = eraKey == "Beidou" ? 800f : (eraKey == "Kunlun" ? 1600f : 200f);
             float[,] heights = new float[res, res];
             for (int z = 0; z < res; z++)
             {
                 for (int x = 0; x < res; x++)
                 {
-                    float wx = originOffset.x + (x / (float)(res - 1)) * worldSize;
-                    float wz = originOffset.z + (z / (float)(res - 1)) * worldSize;
+                    float u = x / (float)(res - 1);
+                    float v = z / (float)(res - 1);
+                    float wx = originOffset.x + u * worldSize;
+                    float wz = originOffset.z + v * worldSize;
 
                     float dist = Vector2.Distance(new Vector2(wx, wz), Vector2.zero);
                     float basinMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(24f, 55f, dist));
@@ -995,9 +1090,11 @@ namespace ShroudedRuins.View.Editor
 
                     float combinedMask = Mathf.Min(basinMask, featureMask);
                     float n1 = Mathf.PerlinNoise((wx + seedOffset) * 0.016f, (wz + seedOffset) * 0.016f);
+                    float extH = extHeightmap != null ? extHeightmap.GetPixelBilinear(u, v).grayscale : n1;
+                    float relief = Mathf.Lerp(n1, extH, extHeightmap != null ? 0.72f : 0f);
                     float edgeRim = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(120f, 195f, dist));
 
-                    heights[z, x] = Mathf.Clamp01(0.032f + (n1 * 0.45f + edgeRim * 0.55f) * combinedMask - featureDepression);
+                    heights[z, x] = Mathf.Clamp01(0.032f + (relief * 0.48f + edgeRim * 0.52f) * combinedMask - featureDepression);
                 }
             }
             heights = SmoothHeightmap(heights, res, passes: 2);
@@ -1029,12 +1126,15 @@ namespace ShroudedRuins.View.Editor
                 }
             }
             terrainData.SetAlphamaps(0, 0, splats);
+            PopulateTerrainDetails(terrainData, worldSize, villageSafeRadius: 24f, minWaterHeight: 1.5f);
 
             var terrainGo = Terrain.CreateTerrainGameObject(terrainData);
             terrainGo.name = $"Terrain_{eraKey}";
             terrainGo.transform.SetParent(parent, false);
             terrainGo.transform.position = originOffset;
-            return terrainGo.GetComponent<Terrain>();
+            var terrain = terrainGo.GetComponent<Terrain>();
+            if (terrain != null) terrain.detailObjectDistance = 120f;
+            return terrain;
         }
 
         private static Transform BuildRiverOfTimeZone(Transform parent, Shader litShader)
@@ -1302,12 +1402,13 @@ namespace ShroudedRuins.View.Editor
             cc.radius = 0.36f;
             cc.center = new Vector3(0f, 0.92f, 0f);
 
-            // Use Mixamo Player.fbx or any imported Humanoid prefab automatically
-            var mixamoPrefab = ExternalAssetIntegrator.FindPlayerCharacterPrefab();
+            // Use Starter Assets ThirdPerson Armature.fbx (with custom Cultivator Hero skin) -> fallback to Mixamo / Procedural
+            var starterArmature = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Starter Assets/Runtime/ThirdPersonController/Character/Models/Armature.fbx");
+            var mixamoPrefab = starterArmature ?? ExternalAssetIntegrator.FindPlayerCharacterPrefab();
             if (mixamoPrefab != null)
             {
                 var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(mixamoPrefab);
-                modelInstance.name = "Mixamo_PlayerModel";
+                modelInstance.name = starterArmature != null ? "StarterAssets_PlayerModel" : "Mixamo_PlayerModel";
                 modelInstance.transform.SetParent(player.transform, false);
                 modelInstance.transform.localPosition = Vector3.zero;
                 foreach (var extraCol in modelInstance.GetComponentsInChildren<Collider>(true))
@@ -1317,7 +1418,23 @@ namespace ShroudedRuins.View.Editor
                 var anim = modelInstance.GetComponentInChildren<Animator>(true) ?? modelInstance.AddComponent<Animator>();
                 if (anim.runtimeAnimatorController == null)
                 {
-                    anim.runtimeAnimatorController = ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
+                    anim.runtimeAnimatorController = ExternalAssetIntegrator.FindStarterAssetsAnimatorController()
+                        ?? ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
+                }
+                if (anim.GetComponent<CharacterAnimationEventRelay>() == null)
+                {
+                    anim.gameObject.AddComponent<CharacterAnimationEventRelay>();
+                }
+                if (starterArmature != null)
+                {
+                    ApplyStarterCharacterSkin(
+                        modelInstance,
+                        bodyColor: new Color(0.11f, 0.11f, 0.15f),   // 玄墨黑戰甲
+                        armsColor: new Color(0.82f, 0.64f, 0.24f),   // 古銅金臂甲
+                        legsColor: new Color(0.08f, 0.08f, 0.11f),   // 深墨護腿
+                        emissionColor: new Color(0.85f, 0.66f, 0.22f) * 0.45f,
+                        litShader: litShader,
+                        accessoryType: "hero_sword");
                 }
             }
             else
@@ -1453,12 +1570,14 @@ namespace ShroudedRuins.View.Editor
             col.height = 1.8f;
             col.center = new Vector3(0f, 0.9f, 0f);
 
-            var npcModelPrefab = ExternalAssetIntegrator.FindNpcCharacterPrefab(npcId)
+            var starterArmature = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Starter Assets/Runtime/ThirdPersonController/Character/Models/Armature.fbx");
+            var npcModelPrefab = starterArmature
+                                 ?? ExternalAssetIntegrator.FindNpcCharacterPrefab(npcId)
                                  ?? ExternalAssetIntegrator.FindNpcCharacterPrefab(objName);
             if (npcModelPrefab != null)
             {
                 var modelInstance = (GameObject)PrefabUtility.InstantiatePrefab(npcModelPrefab);
-                modelInstance.name = $"ExternalNpc_{npcModelPrefab.name}";
+                modelInstance.name = starterArmature != null ? $"StarterAssets_{objName}" : $"ExternalNpc_{npcModelPrefab.name}";
                 modelInstance.transform.SetParent(npc.transform, false);
                 modelInstance.transform.localPosition = Vector3.zero;
                 foreach (var extraCol in modelInstance.GetComponentsInChildren<Collider>(true))
@@ -1468,7 +1587,16 @@ namespace ShroudedRuins.View.Editor
                 var anim = modelInstance.GetComponentInChildren<Animator>(true) ?? modelInstance.AddComponent<Animator>();
                 if (anim.runtimeAnimatorController == null)
                 {
-                    anim.runtimeAnimatorController = ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
+                    anim.runtimeAnimatorController = ExternalAssetIntegrator.FindStarterAssetsAnimatorController()
+                        ?? ExternalAssetIntegrator.EnsureDefaultHumanoidAnimatorController();
+                }
+                if (anim.GetComponent<CharacterAnimationEventRelay>() == null)
+                {
+                    anim.gameObject.AddComponent<CharacterAnimationEventRelay>();
+                }
+                if (starterArmature != null)
+                {
+                    ApplyNpcSkinByRole(modelInstance, npcId, auraColor, litShader);
                 }
                 npc.AddComponent<CharacterAnimatorBridge>();
             }
@@ -1516,6 +1644,129 @@ namespace ShroudedRuins.View.Editor
             {
                 SetSerializedField(interactable, "karmaEvent", AssetDatabase.LoadAssetAtPath<KarmaEventSO>($"{DataAssetsDir}/KarmaEvents/{karmaAssetName}"));
             }
+        }
+
+        private static void ApplyNpcSkinByRole(GameObject modelInstance, string npcId, Color auraColor, Shader litShader)
+        {
+            switch (npcId)
+            {
+                case "npc_shiyunfeng": // 老族長・石雲峰：灰白麻袍 + 蒼銀袖 + 竹編斗笠
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.66f, 0.64f, 0.58f), new Color(0.82f, 0.80f, 0.74f), new Color(0.28f, 0.24f, 0.20f),
+                        null, litShader, "bamboo_hat");
+                    break;
+                case "npc_shilinhu": // 狩獵隊長・石林虎：赤銅重甲 + 虎皮棕臂 + 骨矛
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.62f, 0.26f, 0.16f), new Color(0.78f, 0.52f, 0.24f), new Color(0.22f, 0.16f, 0.14f),
+                        new Color(0.75f, 0.35f, 0.15f) * 0.35f, litShader, "spear");
+                    break;
+                case "npc_shihao": // 少年石昊（小不點）：赤金亮甲 + 獸皮暖棕 + 至尊金輝
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.92f, 0.72f, 0.24f), new Color(0.74f, 0.46f, 0.26f), new Color(0.24f, 0.18f, 0.14f),
+                        new Color(0.95f, 0.78f, 0.25f) * 0.65f, litShader, "aura_ring");
+                    break;
+                case "npc_ermeng": // 石村・二猛：荒原土褐戰衣
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.48f, 0.38f, 0.26f), new Color(0.65f, 0.52f, 0.35f), new Color(0.20f, 0.16f, 0.14f),
+                        null, litShader, null);
+                    break;
+                case "npc_shifeijiao": // 石村・石飛蛟：古銅鍛造武服
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.42f, 0.32f, 0.24f), new Color(0.72f, 0.54f, 0.28f), new Color(0.18f, 0.15f, 0.14f),
+                        null, litShader, null);
+                    break;
+                case "npc_yefan": // 葉凡（荒古聖體）：星辰湛藍長衣 + 聖體金輝
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.18f, 0.42f, 0.86f), new Color(0.92f, 0.76f, 0.30f), new Color(0.10f, 0.16f, 0.32f),
+                        new Color(0.30f, 0.65f, 1.0f) * 0.7f, litShader, "aura_ring");
+                    break;
+                case "npc_chufeng": // 楚風（場域宗師）：幽翠青袍 + 符文青金
+                    ApplyStarterCharacterSkin(modelInstance,
+                        new Color(0.16f, 0.58f, 0.44f), new Color(0.32f, 0.88f, 0.68f), new Color(0.08f, 0.18f, 0.16f),
+                        new Color(0.28f, 0.88f, 0.65f) * 0.65f, litShader, "aura_ring");
+                    break;
+                default:
+                    ApplyStarterCharacterSkin(modelInstance,
+                        auraColor * 0.75f, auraColor, new Color(0.18f, 0.18f, 0.20f),
+                        auraColor * 0.3f, litShader, null);
+                    break;
+            }
+        }
+
+        private static void ApplyStarterCharacterSkin(
+            GameObject modelInstance,
+            Color bodyColor,
+            Color armsColor,
+            Color legsColor,
+            Color? emissionColor,
+            Shader litShader,
+            string accessoryType)
+        {
+            if (litShader == null) litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+            foreach (var r in modelInstance.GetComponentsInChildren<Renderer>(true))
+            {
+                var oldMats = r.sharedMaterials;
+                var newMats = new Material[oldMats.Length];
+                for (int i = 0; i < oldMats.Length; i++)
+                {
+                    string matName = oldMats[i] != null ? oldMats[i].name : string.Empty;
+                    Color slotColor = matName.Contains("Arm", System.StringComparison.OrdinalIgnoreCase) ? armsColor
+                                    : (matName.Contains("Leg", System.StringComparison.OrdinalIgnoreCase) ? legsColor : bodyColor);
+
+                    var mat = new Material(litShader);
+                    mat.color = slotColor;
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", slotColor);
+                    if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.42f);
+                    if (emissionColor.HasValue)
+                    {
+                        mat.EnableKeyword("_EMISSION");
+                        mat.SetColor("_EmissionColor", emissionColor.Value);
+                    }
+                    newMats[i] = mat;
+                }
+                r.sharedMaterials = newMats;
+            }
+
+            if (accessoryType == "bamboo_hat")
+            {
+                var hat = new GameObject("Accessory_BambooHat");
+                hat.transform.SetParent(modelInstance.transform, false);
+                hat.transform.localPosition = new Vector3(0f, 1.66f, 0f);
+                hat.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.CreateConicalHatMesh(16, 0.48f, 0.22f);
+                var mr = hat.AddComponent<MeshRenderer>();
+                ApplyMat(mr, new Color(0.62f, 0.50f, 0.28f), litShader);
+            }
+            else if (accessoryType == "hero_sword")
+            {
+                var sword = new GameObject("Accessory_BackSpiritSword");
+                sword.transform.SetParent(modelInstance.transform, false);
+                sword.transform.localPosition = new Vector3(0f, 1.05f, -0.24f);
+                sword.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+                sword.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.CreateSwordBladeMesh(0.11f, 0.04f, 1.25f);
+                ApplyMat(sword.AddComponent<MeshRenderer>(), new Color(0.95f, 0.84f, 0.45f), litShader, new Color(0.95f, 0.78f, 0.25f) * 1.8f);
+                AttachAuraHalo(modelInstance.transform, new Color(0.90f, 0.72f, 0.28f), litShader);
+            }
+            else if (accessoryType == "spear")
+            {
+                var spear = CreatePart(modelInstance.transform, PrimitiveType.Cylinder, "Accessory_BackSpear", new Vector3(0f, 1.15f, -0.24f), new Vector3(0.05f, 0.95f, 0.05f), new Color(0.35f, 0.22f, 0.14f), litShader);
+                spear.transform.localRotation = Quaternion.Euler(0f, 0f, -20f);
+            }
+            else if (accessoryType == "aura_ring")
+            {
+                AttachAuraHalo(modelInstance.transform, emissionColor ?? bodyColor, litShader);
+            }
+        }
+
+        private static void AttachAuraHalo(Transform parent, Color glowColor, Shader litShader)
+        {
+            var halo = new GameObject("Accessory_SpiritHalo");
+            halo.transform.SetParent(parent, false);
+            halo.transform.localPosition = new Vector3(0f, 1.25f, -0.26f);
+            halo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            halo.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
+            halo.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.GetTorusRingMesh();
+            ApplyMat(halo.AddComponent<MeshRenderer>(), glowColor, litShader, glowColor * 1.9f);
         }
 
         private static void BuildEnemyPuppet(Transform parent, string enemyName, Vector3 pos, Shader litShader, int realmLevel = 1)
