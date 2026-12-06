@@ -128,19 +128,33 @@ namespace ShroudedRuins.View
             if (!animator.isHuman) return;
 
             float wave = Mathf.Sin(_climbPhase);
-            float armReachL = -115f + wave * 28f;
-            float armReachR = -115f - wave * 28f;
-            float legStepL = -35f - wave * 25f;
-            float legStepR = -35f + wave * 25f;
+            Transform root = animator.transform;
 
-            RotateBoneOffset(HumanBodyBones.LeftUpperArm, new Vector3(armReachL, 0f, -14f));
-            RotateBoneOffset(HumanBodyBones.RightUpperArm, new Vector3(armReachR, 0f, 14f));
-            RotateBoneOffset(HumanBodyBones.LeftLowerArm, new Vector3(-48f, 0f, 0f));
-            RotateBoneOffset(HumanBodyBones.RightLowerArm, new Vector3(-48f, 0f, 0f));
-            RotateBoneOffset(HumanBodyBones.LeftUpperLeg, new Vector3(legStepL, 0f, 0f));
-            RotateBoneOffset(HumanBodyBones.RightUpperLeg, new Vector3(legStepR, 0f, 0f));
-            RotateBoneOffset(HumanBodyBones.LeftLowerLeg, new Vector3(52f + wave * 20f, 0f, 0f));
-            RotateBoneOffset(HumanBodyBones.RightLowerLeg, new Vector3(52f - wave * 20f, 0f, 0f));
+            var lUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var lLowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var lHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            var rUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var rLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var rHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+
+            var lUpperLeg = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var lLowerLeg = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var lFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rUpperLeg = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var rLowerLeg = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            var rFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+
+            // Arms reach forward & upward onto the wall, alternating with climbPhase
+            AimBone(lUpperArm, lLowerArm, root.TransformDirection(new Vector3(-0.18f, 0.72f + wave * 0.35f, 0.68f)));
+            AimBone(lLowerArm, lHand, root.TransformDirection(new Vector3(0.06f, 0.95f, 0.25f)));
+            AimBone(rUpperArm, rLowerArm, root.TransformDirection(new Vector3(0.18f, 0.72f - wave * 0.35f, 0.68f)));
+            AimBone(rLowerArm, rHand, root.TransformDirection(new Vector3(-0.06f, 0.95f, 0.25f)));
+
+            // Legs bend knees forward toward wall & step alternately
+            AimBone(lUpperLeg, lLowerLeg, root.TransformDirection(new Vector3(-0.10f, -0.35f - wave * 0.35f, 0.85f)));
+            AimBone(lLowerLeg, lFoot, root.TransformDirection(new Vector3(0f, -0.92f, -0.25f)));
+            AimBone(rUpperLeg, rLowerLeg, root.TransformDirection(new Vector3(0.10f, -0.35f + wave * 0.35f, 0.85f)));
+            AimBone(rLowerLeg, rFoot, root.TransformDirection(new Vector3(0f, -0.92f, -0.25f)));
         }
 
         private void ApplyFlightPose()
@@ -152,19 +166,34 @@ namespace ShroudedRuins.View
 
             if (!animator.isHuman) return;
 
-            RotateBoneOffset(HumanBodyBones.LeftUpperArm, new Vector3(18f, 0f, -22f));
-            RotateBoneOffset(HumanBodyBones.RightUpperArm, new Vector3(18f, 0f, 22f));
-            RotateBoneOffset(HumanBodyBones.LeftLowerArm, new Vector3(-16f, 0f, 0f));
-            RotateBoneOffset(HumanBodyBones.RightLowerArm, new Vector3(-16f, 0f, 0f));
+            Transform root = animator.transform;
+            var lUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var lLowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var lHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            var rUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var rLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var rHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var lUpperLeg = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var lLowerLeg = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var rUpperLeg = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var rLowerLeg = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+
+            // Calm cultivator hovering pose: arms swept slightly back & outward, legs straight down/slightly back
+            AimBone(lUpperArm, lLowerArm, root.TransformDirection(new Vector3(-0.42f, -0.78f, -0.45f)));
+            AimBone(lLowerArm, lHand, root.TransformDirection(new Vector3(-0.30f, -0.72f, -0.62f)));
+            AimBone(rUpperArm, rLowerArm, root.TransformDirection(new Vector3(0.42f, -0.78f, -0.45f)));
+            AimBone(rLowerArm, rHand, root.TransformDirection(new Vector3(0.30f, -0.72f, -0.62f)));
+            AimBone(lUpperLeg, lLowerLeg, root.TransformDirection(new Vector3(-0.06f, -0.96f, -0.22f)));
+            AimBone(rUpperLeg, rLowerLeg, root.TransformDirection(new Vector3(0.06f, -0.96f, -0.22f)));
         }
 
-        private void RotateBoneOffset(HumanBodyBones bone, Vector3 localEulerOffset)
+        private static void AimBone(Transform bone, Transform childBone, Vector3 targetWorldDir)
         {
-            Transform t = animator.GetBoneTransform(bone);
-            if (t != null)
-            {
-                t.localRotation = Quaternion.Euler(localEulerOffset);
-            }
+            if (bone == null || childBone == null || targetWorldDir.sqrMagnitude < 0.0001f) return;
+            Vector3 currentDir = childBone.position - bone.position;
+            if (currentDir.sqrMagnitude < 0.0001f) return;
+            Quaternion delta = Quaternion.FromToRotation(currentDir.normalized, targetWorldDir.normalized);
+            bone.rotation = delta * bone.rotation;
         }
     }
 }
