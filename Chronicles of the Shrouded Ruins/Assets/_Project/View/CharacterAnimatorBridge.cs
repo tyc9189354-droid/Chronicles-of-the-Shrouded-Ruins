@@ -25,8 +25,10 @@ namespace ShroudedRuins.View
         private bool _hasSpeed, _hasMotionSpeed, _hasGrounded, _hasIsGrounded, _hasFreeFall, _hasIsFlying, _hasCombatState;
         private bool _isFlying;
         private bool _isClimbing;
+        private bool _isMantling;
         private float _planarSpeed;
         private float _climbPhase;
+        private float _mantleElapsed;
 
         private void Awake()
         {
@@ -77,11 +79,13 @@ namespace ShroudedRuins.View
 
             _isFlying = evt.IsFlying;
             _isClimbing = evt.IsClimbing;
+            if (evt.IsMantling && !_isMantling) _mantleElapsed = 0f;
+            _isMantling = evt.IsMantling;
             _planarSpeed = evt.PlanarSpeed;
 
-            // Suppress StarterAssets InAir ("treading water") state while flying or climbing
-            bool treatAsGrounded = evt.IsGrounded || evt.IsFlying || evt.IsClimbing;
-            float animSpeed = (evt.IsFlying || evt.IsClimbing) ? 0f : evt.PlanarSpeed;
+            // Suppress StarterAssets InAir ("treading water") state while flying, climbing, or mantling
+            bool treatAsGrounded = evt.IsGrounded || evt.IsFlying || evt.IsClimbing || evt.IsMantling;
+            float animSpeed = (evt.IsFlying || evt.IsClimbing || evt.IsMantling) ? 0f : evt.PlanarSpeed;
 
             if (_hasSpeed) animator.SetFloat(SpeedHash, animSpeed);
             if (_hasMotionSpeed) animator.SetFloat(MotionSpeedHash, 1f);
@@ -101,7 +105,12 @@ namespace ShroudedRuins.View
         {
             if (animator == null) return;
 
-            if (_isClimbing)
+            if (_isMantling)
+            {
+                _mantleElapsed += Time.deltaTime;
+                ApplyMantlePose();
+            }
+            else if (_isClimbing)
             {
                 if (_planarSpeed > 0.1f)
                 {
@@ -157,11 +166,59 @@ namespace ShroudedRuins.View
             AimBone(rLowerLeg, rFoot, root.TransformDirection(new Vector3(0f, -0.92f, -0.25f)));
         }
 
+        private void ApplyMantlePose()
+        {
+            float t = Mathf.Clamp01(_mantleElapsed / 0.38f);
+            // Lean forward while vaulting over the ledge, then straighten up at the end
+            float lean = Mathf.Sin(t * Mathf.PI) * 28f;
+            animator.transform.localPosition = Vector3.zero;
+            animator.transform.localRotation = Quaternion.Euler(lean, 0f, 0f);
+
+            if (!animator.isHuman) return;
+
+            Transform root = animator.transform;
+            var lUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var lLowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var lHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            var rUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var rLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var rHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var lUpperLeg = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var lLowerLeg = animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            var lFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rUpperLeg = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            var rLowerLeg = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            var rFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+
+            // Press hands down against the ledge to push body up, then relax outward
+            float pushY = Mathf.Lerp(-0.75f, -0.95f, t);
+            float pushZ = Mathf.Lerp(0.45f, 0.08f, t);
+            AimBone(lUpperArm, lLowerArm, root.TransformDirection(new Vector3(-0.32f, pushY, pushZ)));
+            AimBone(lLowerArm, lHand, root.TransformDirection(new Vector3(-0.22f, -0.92f, 0.25f)));
+            AimBone(rUpperArm, rLowerArm, root.TransformDirection(new Vector3(0.32f, pushY, pushZ)));
+            AimBone(rLowerArm, rHand, root.TransformDirection(new Vector3(0.22f, -0.92f, 0.25f)));
+
+            // Tuck knees up onto the ledge first, then extend legs down to stand
+            float kneeFwd = Mathf.Sin(t * Mathf.PI) * 0.90f;
+            AimBone(lUpperLeg, lLowerLeg, root.TransformDirection(new Vector3(-0.10f, -0.55f, kneeFwd)));
+            AimBone(lLowerLeg, lFoot, root.TransformDirection(new Vector3(0f, -0.95f, -0.20f)));
+            AimBone(rUpperLeg, rLowerLeg, root.TransformDirection(new Vector3(0.10f, -0.75f, kneeFwd * 0.65f)));
+            AimBone(rLowerLeg, rFoot, root.TransformDirection(new Vector3(0f, -0.95f, -0.15f)));
+        }
+
         private void ApplyFlightPose()
         {
-            float bob = Mathf.Sin(Time.time * 2.5f) * 0.07f;
-            float forwardTilt = Mathf.Clamp(_planarSpeed * 1.4f, 0f, 22f);
+            float bob = Mathf.Sin(Time.time * 2.5f) * 0.06f;
             animator.transform.localPosition = new Vector3(0f, bob, 0f);
+
+            // When hovering stationary, use the normal standing Idle animation (no forward tilt or swept arms)
+            if (_planarSpeed <= 0.15f)
+            {
+                animator.transform.localRotation = Quaternion.Slerp(animator.transform.localRotation, Quaternion.identity, Time.deltaTime * 10f);
+                return;
+            }
+
+            float forwardTilt = Mathf.Clamp(_planarSpeed * 1.4f, 0f, 22f);
             animator.transform.localRotation = Quaternion.Slerp(animator.transform.localRotation, Quaternion.Euler(forwardTilt, 0f, 0f), Time.deltaTime * 8f);
 
             if (!animator.isHuman) return;
@@ -178,7 +235,7 @@ namespace ShroudedRuins.View
             var rUpperLeg = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
             var rLowerLeg = animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
 
-            // Calm cultivator hovering pose: arms swept slightly back & outward, legs straight down/slightly back
+            // Moving flight pose: arms swept back & outward, legs straight down/slightly back
             AimBone(lUpperArm, lLowerArm, root.TransformDirection(new Vector3(-0.42f, -0.78f, -0.45f)));
             AimBone(lLowerArm, lHand, root.TransformDirection(new Vector3(-0.30f, -0.72f, -0.62f)));
             AimBone(rUpperArm, rLowerArm, root.TransformDirection(new Vector3(0.42f, -0.78f, -0.45f)));

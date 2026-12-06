@@ -42,6 +42,7 @@ namespace ShroudedRuins.Core
         public bool IsGrounded;
         public bool IsFlying;
         public bool IsClimbing;
+        public bool IsMantling;
         public bool IsDodging;
         public float PlanarSpeed;
     }

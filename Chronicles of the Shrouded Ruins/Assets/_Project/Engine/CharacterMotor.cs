@@ -48,9 +48,13 @@ namespace ShroudedRuins.Engine
         private Vector3 _dodgeDirection;
         private Vector3 _wallNormal;
         private float _climbCooldownTimer;
+        private float _mantleTimer;
+        private float _mantleDuration = 0.38f;
+        private Vector3 _mantleForwardDir;
 
         public bool IsFlying { get; private set; }
         public bool IsClimbing { get; private set; }
+        public bool IsMantling => _mantleTimer > 0f;
         public bool IsDodging => _dodgeTimer > 0f;
         public bool IsGrounded => _controller != null && _controller.isGrounded;
 
@@ -179,6 +183,10 @@ namespace ShroudedRuins.Engine
             else if (IsFlying)
             {
                 planarMove = UpdateFlightMovement(dt);
+            }
+            else if (IsMantling)
+            {
+                planarMove = UpdateMantlingMovement(dt);
             }
             else if (IsClimbing)
             {
@@ -317,7 +325,8 @@ namespace ShroudedRuins.Engine
                     Vector3 ledgeCheckStart = transform.position + Vector3.up * 2.15f + probeDir * 0.85f;
                     if (Physics.Raycast(ledgeCheckStart, Vector3.down, 2.0f, ~0, QueryTriggerInteraction.Ignore))
                     {
-                        _controller.Move(Vector3.up * 1.15f + probeDir * 0.72f);
+                        _mantleForwardDir = probeDir;
+                        _mantleTimer = _mantleDuration;
                     }
                 }
                 StopClimbing(0.4f);
@@ -344,6 +353,19 @@ namespace ShroudedRuins.Engine
             return climbVel;
         }
 
+        private Vector3 UpdateMantlingMovement(float dt)
+        {
+            _mantleTimer = Mathf.Max(0f, _mantleTimer - dt);
+            float progress = 1f - (_mantleTimer / Mathf.Max(0.01f, _mantleDuration));
+
+            // First half: pull upward onto ledge; second half: step forward onto top
+            float upSpeed = progress < 0.55f ? 3.8f : 0.8f;
+            float fwdSpeed = progress < 0.35f ? 1.2f : 3.2f;
+            Vector3 motion = (Vector3.up * upSpeed + _mantleForwardDir * fwdSpeed) * dt;
+            _controller.Move(motion);
+            return _mantleForwardDir * fwdSpeed;
+        }
+
         private void StopClimbing(float cooldown)
         {
             IsClimbing = false;
@@ -368,6 +390,7 @@ namespace ShroudedRuins.Engine
                 IsGrounded = IsGrounded,
                 IsFlying = IsFlying,
                 IsClimbing = IsClimbing,
+                IsMantling = IsMantling,
                 IsDodging = IsDodging,
                 PlanarSpeed = planarSpeed
             });
