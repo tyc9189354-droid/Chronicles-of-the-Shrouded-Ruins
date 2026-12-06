@@ -113,6 +113,7 @@ namespace ShroudedRuins.Systems
                 {
                     expLost = Math.Min(current, Math.Max(25f, current * InterruptExpLossRatio));
                     _pathExp[_meditationPath] = current - expLost;
+                    _stateStore.SetPathExp(_meditationPath, _pathExp[_meditationPath]);
                 }
                 else
                 {
@@ -143,6 +144,7 @@ namespace ShroudedRuins.Systems
 
             _pathExp.TryGetValue(path, out float current);
             _pathExp[path] = current + totalGain;
+            _stateStore.SetPathExp(path, _pathExp[path]);
         }
 
         public void TrainSamsaraTechnique(float progressDelta01)
@@ -213,6 +215,7 @@ namespace ShroudedRuins.Systems
             if (!CanAttemptBreakthrough(pathConfig, out int nextLevel, out var tier)) return;
 
             _pathExp[pathConfig.PathType] = Math.Max(0f, GetPathExp(pathConfig.PathType) - tier.RequiredCultivationExp);
+            _stateStore.SetPathExp(pathConfig.PathType, _pathExp[pathConfig.PathType]);
             _stateStore.SetRealmLevel(pathConfig.PathType, nextLevel);
             ConsecutiveMeditationCount = 0;
 

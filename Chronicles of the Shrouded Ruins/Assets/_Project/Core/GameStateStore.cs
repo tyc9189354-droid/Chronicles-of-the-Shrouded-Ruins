@@ -47,6 +47,7 @@ namespace ShroudedRuins.Core
         public IReadOnlyCollection<string> UnlockedAchievements => _unlockedAchievements;
 
         internal readonly Dictionary<CultivationPathType, int> _pathRealms = new Dictionary<CultivationPathType, int>();
+        internal readonly Dictionary<CultivationPathType, float> _pathExps = new Dictionary<CultivationPathType, float>();
         internal readonly Dictionary<string, LearnedTechniqueState> _techniques = new Dictionary<string, LearnedTechniqueState>();
         internal readonly HashSet<string> _ownedTreasures = new HashSet<string>();
         internal readonly Dictionary<string, int> _inventoryItems = new Dictionary<string, int>();
@@ -56,6 +57,7 @@ namespace ShroudedRuins.Core
         internal readonly HashSet<string> _unlockedAchievements = new HashSet<string>();
 
         public int GetRealmLevel(CultivationPathType path) => _pathRealms.TryGetValue(path, out var lvl) ? lvl : 0;
+        public float GetPathExp(CultivationPathType path) => _pathExps.TryGetValue(path, out var exp) ? exp : 0f;
 
         public int GetMaxRealmLevel()
         {
@@ -94,6 +96,7 @@ namespace ShroudedRuins.Core
         }
 
         public void SetRealmLevel(CultivationPathType path, int level) => _state._pathRealms[path] = Math.Max(0, level);
+        public void SetPathExp(CultivationPathType path, float exp) => _state._pathExps[path] = Math.Max(0f, exp);
         public void SetDaoFoundation(float purity, float impurities)
         {
             _state.DaoPurity = Math.Max(0f, purity);

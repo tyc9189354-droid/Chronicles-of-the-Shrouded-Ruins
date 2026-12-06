@@ -72,6 +72,11 @@ namespace ShroudedRuins.Data
             return true;
         }
 
+        public static float GetRequiredExpForNextRealm(int currentRealmLevel)
+        {
+            return 300f * Mathf.Pow(1.42f, Mathf.Max(0, currentRealmLevel));
+        }
+
         public static CultivationPathSO CreateRuntimePath(CultivationPathType pathType)
         {
             var so = ScriptableObject.CreateInstance<CultivationPathSO>();

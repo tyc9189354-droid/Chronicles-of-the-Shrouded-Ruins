@@ -30,6 +30,8 @@ namespace ShroudedRuins.View
 
         private Image _hpFill;
         private Text _hpText;
+        private Image _cultivationFill;
+        private Text _cultivationText;
         private float _playerHp = 200f;
         private float _playerMaxHp = 200f;
         private EntityId _playerId;
@@ -550,16 +552,35 @@ namespace ShroudedRuins.View
             string luanName = CultivationPathCatalog.GetRealmName(CultivationPathType.LuanGu, snap.GetRealmLevel(CultivationPathType.LuanGu));
             string miName = CultivationPathCatalog.GetRealmName(CultivationPathType.MiJing, snap.GetRealmLevel(CultivationPathType.MiJing));
             string jinName = CultivationPathCatalog.GetRealmName(CultivationPathType.JinHua, snap.GetRealmLevel(CultivationPathType.JinHua));
-            string flyStatus = CultivationPathCatalog.CanFlyInEra(snap.CurrentEra, snap.GetRealmLevel(CultivationPathType.LuanGu))
-                ? "御空：已解封"
-                : "御空：大荒禁空（需化靈境）";
 
             _statusText.text =
-                $"<size=20><b>【{eraName}】</b></size>  <size=14>{flyStatus}</size>\n" +
-                $"出身：{snap.OriginId}  |  體質：{snap.ConstitutionId}\n" +
+                $"<size=20><b>【{eraName}】</b></size>\n" +
                 $"亂古[{luanName}] 秘境[{miName}] 進化[{jinName}]\n" +
                 $"道基純度：{snap.DaoPurity:0}  |  雜質：{snap.Impurities:0}\n" +
                 $"壽元：{snap.LifespanRemainingYears:0.0} 年  |  輪迴：{snap.SamsaraMastery * 100f:0}%（第 {snap.ReincarnationCount + 1} 世）";
+
+            if (_cultivationFill != null && _cultivationText != null)
+            {
+                CultivationPathType activePath = snap.CurrentEra switch
+                {
+                    EraRealm.Beidou => CultivationPathType.MiJing,
+                    EraRealm.Kunlun => CultivationPathType.JinHua,
+                    _ => CultivationPathType.LuanGu
+                };
+                string pathLabel = activePath switch
+                {
+                    CultivationPathType.MiJing => "秘境",
+                    CultivationPathType.JinHua => "進化",
+                    _ => "亂古"
+                };
+                int realmLevel = snap.GetRealmLevel(activePath);
+                string realmName = CultivationPathCatalog.GetRealmName(activePath, realmLevel);
+                float currentExp = snap.GetPathExp(activePath);
+                float requiredExp = CultivationPathCatalog.GetRequiredExpForNextRealm(realmLevel);
+                float ratio = Mathf.Clamp01(currentExp / Mathf.Max(1f, requiredExp));
+                _cultivationFill.rectTransform.anchorMax = new Vector2(ratio, 1f);
+                _cultivationText.text = $"修為（{pathLabel}・{realmName}） {currentExp:0} / {requiredExp:0} ({ratio * 100f:0}%)";
+            }
 
             if (_sealedText != null)
             {
@@ -595,11 +616,11 @@ namespace ShroudedRuins.View
             canvasGo.AddComponent<GraphicRaycaster>();
 
             // Top-Left Ancient Scroll Panel
-            _statusPanelGo = CreatePanel(canvasGo.transform, "StatusPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(510f, 200f));
-            _statusText = CreateText(_statusPanelGo.transform, "StatusText", "", 16, BronzeGold, TextAnchor.UpperLeft, new Vector2(0f, -12f), new Vector2(478f, 138f));
+            _statusPanelGo = CreatePanel(canvasGo.transform, "StatusPanel", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -20f), new Vector2(510f, 214f));
+            _statusText = CreateText(_statusPanelGo.transform, "StatusText", "", 16, BronzeGold, TextAnchor.UpperLeft, new Vector2(0f, -12f), new Vector2(478f, 118f));
 
             // HP Bar inside Status Panel
-            var hpBg = CreatePanel(_statusPanelGo.transform, "HpBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(476f, 26f));
+            var hpBg = CreatePanel(_statusPanelGo.transform, "HpBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 44f), new Vector2(476f, 24f));
             var hpFillGo = new GameObject("HpFill");
             hpFillGo.transform.SetParent(hpBg.transform, false);
             _hpFill = hpFillGo.AddComponent<Image>();
@@ -609,12 +630,28 @@ namespace ShroudedRuins.View
             hpRt.anchorMax = Vector2.one;
             hpRt.offsetMin = new Vector2(2f, 2f);
             hpRt.offsetMax = new Vector2(-2f, -2f);
-            _hpText = CreateText(hpBg.transform, "HpText", "氣血 200 / 200", 14, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(470f, 24f));
+            _hpText = CreateText(hpBg.transform, "HpText", "氣血 200 / 200", 14, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(470f, 22f));
             _hpText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             _hpText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             _hpText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
 
-            _sealedText = CreateText(canvasGo.transform, "SealedText", "", 16, CinnabarRed, TextAnchor.UpperLeft, new Vector2(20f, -228f), new Vector2(460f, 100f));
+            // Cultivation Exp Progress Bar inside Status Panel
+            var cultBg = CreatePanel(_statusPanelGo.transform, "CultivationBarBg", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(476f, 24f));
+            var cultFillGo = new GameObject("CultivationFill");
+            cultFillGo.transform.SetParent(cultBg.transform, false);
+            _cultivationFill = cultFillGo.AddComponent<Image>();
+            _cultivationFill.color = new Color(0.84f, 0.62f, 0.22f, 1f);
+            var cultRt = _cultivationFill.rectTransform;
+            cultRt.anchorMin = Vector2.zero;
+            cultRt.anchorMax = new Vector2(0f, 1f);
+            cultRt.offsetMin = new Vector2(2f, 2f);
+            cultRt.offsetMax = new Vector2(-2f, -2f);
+            _cultivationText = CreateText(cultBg.transform, "CultivationText", "修為 0 / 300 (0%)", 13, Color.white, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(470f, 22f));
+            _cultivationText.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            _cultivationText.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            _cultivationText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+
+            _sealedText = CreateText(canvasGo.transform, "SealedText", "", 16, CinnabarRed, TextAnchor.UpperLeft, new Vector2(20f, -242f), new Vector2(460f, 100f));
             _sealedText.rectTransform.anchorMin = new Vector2(0f, 1f);
             _sealedText.rectTransform.anchorMax = new Vector2(0f, 1f);
             _sealedText.rectTransform.pivot = new Vector2(0f, 1f);
@@ -824,7 +861,17 @@ namespace ShroudedRuins.View
             if (_databasePanel != null) _databasePanel.SetActive(true);
             if (_databaseContentText != null)
             {
-                _databaseContentText.text = new PlayerDatabase().FormatSummaryReport();
+                string header = string.Empty;
+                var ctx = GameRuntimeContext.Instance;
+                if (ctx != null)
+                {
+                    var snap = ctx.StateStore.Snapshot;
+                    string flyStatus = CultivationPathCatalog.CanFlyInEra(snap.CurrentEra, snap.GetRealmLevel(CultivationPathType.LuanGu))
+                        ? "已解封"
+                        : "大荒禁空（需化靈境）";
+                    header = $"<b>【即時玩家狀態】</b> 出身：{snap.OriginId}  |  體質：{snap.ConstitutionId}  |  御空：{flyStatus}\n\n";
+                }
+                _databaseContentText.text = header + new PlayerDatabase().FormatSummaryReport();
             }
             UpdateCursorForPanels();
         }
