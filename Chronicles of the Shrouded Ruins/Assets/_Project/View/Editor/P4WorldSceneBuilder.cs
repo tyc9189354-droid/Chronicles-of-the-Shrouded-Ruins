@@ -1312,6 +1312,9 @@ namespace ShroudedRuins.View.Editor
             CreateLitBox(zone, "Gate_Beam_Top", center + new Vector3(0f, 7.3f, 28f), new Vector3(14f, 1.1f, 1.8f), new Color(0.25f, 0.21f, 0.17f), litShader);
             CreateLitBox(zone, "Gate_RunePlaque", center + new Vector3(0f, 6.0f, 28f), new Vector3(3.6f, 0.8f, 1.55f), new Color(0.85f, 0.65f, 0.22f), litShader, new Color(1.0f, 0.75f, 0.25f) * 1.8f);
 
+            // Stone Village Perimeter Palisade Fence (circular enclosure with opening only at the North Gate)
+            BuildStoneVillagePalisade(zone, center, radius: 28.5f, gateHalfWidth: 4.6f, litShader, terrain);
+
             // Stone Village Houses (snapped to local terrain height)
             CreateStoneHouse(zone, "StoneHouse_01", new Vector3(center.x - 16f, terrain != null ? SampleTerrainY(terrain, center.x - 16f, center.z + 6f) : center.y, center.z + 6f), 20f, litShader);
             CreateStoneHouse(zone, "StoneHouse_02", new Vector3(center.x - 18f, terrain != null ? SampleTerrainY(terrain, center.x - 18f, center.z - 10f) : center.y, center.z - 10f), 65f, litShader);
@@ -1351,6 +1354,86 @@ namespace ShroudedRuins.View.Editor
             anchor.SetParent(zone, false);
             anchor.position = new Vector3(center.x, terrain != null ? SampleTerrainY(terrain, center.x, center.z + 8.0f) + 0.25f : center.y + 0.25f, center.z + 8.0f);
             return anchor;
+        }
+
+        private static void BuildStoneVillagePalisade(Transform parent, Vector3 center, float radius, float gateHalfWidth, Shader litShader, Terrain terrain)
+        {
+            var palisadeRoot = new GameObject("StoneVillage_Palisade").transform;
+            palisadeRoot.SetParent(parent, false);
+
+            Material barkMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TerrainSampleAssets/Prefabs/Trees/Conifer/Materials/Conifer_Bark.mat");
+            Color woodColor = new Color(0.28f, 0.20f, 0.13f);
+            Color lashColor = new Color(0.22f, 0.19f, 0.16f);
+
+            int postCount = 108;
+            Vector3? prevPostPos = null;
+
+            for (int i = 0; i <= postCount; i++)
+            {
+                float angle = (i % postCount) * (Mathf.PI * 2f / postCount);
+                float x = center.x + Mathf.Cos(angle) * radius;
+                float z = center.z + Mathf.Sin(angle) * radius;
+
+                // Leave only the North Village Gate open (between Gate_Pillar_L and Gate_Pillar_R)
+                bool isGateOpening = z > center.z + 18f && Mathf.Abs(x - center.x) < gateHalfWidth;
+                if (isGateOpening)
+                {
+                    prevPostPos = null;
+                    continue;
+                }
+
+                float groundY = terrain != null ? SampleTerrainY(terrain, x, z) : center.y;
+                Vector3 postBase = new Vector3(x, groundY, z);
+
+                if (i < postCount)
+                {
+                    float postHeight = 2.65f + (i % 3) * 0.18f;
+                    var post = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    post.name = $"Palisade_Post_{i}";
+                    post.transform.SetParent(palisadeRoot, false);
+                    post.transform.position = postBase + Vector3.up * (postHeight * 0.5f - 0.15f);
+                    post.transform.localScale = new Vector3(0.32f, postHeight * 0.5f, 0.32f);
+                    var postRenderer = post.GetComponent<Renderer>();
+                    if (barkMat != null && postRenderer != null)
+                    {
+                        var mat = new Material(barkMat);
+                        mat.shader = litShader ?? mat.shader;
+                        mat.color = woodColor;
+                        postRenderer.sharedMaterial = mat;
+                    }
+                    else
+                    {
+                        ApplyMat(postRenderer, woodColor, litShader);
+                    }
+                }
+
+                if (prevPostPos.HasValue)
+                {
+                    Vector3 a = prevPostPos.Value;
+                    Vector3 b = postBase;
+                    Vector3 delta = b - a;
+                    float segLen = delta.magnitude;
+                    if (segLen > 0.05f && segLen < 4.0f)
+                    {
+                        Vector3 mid = (a + b) * 0.5f;
+                        Quaternion rot = Quaternion.LookRotation(delta.normalized, Vector3.up);
+
+                        for (int r = 0; r < 2; r++)
+                        {
+                            float railY = r == 0 ? 0.95f : 1.95f;
+                            var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            rail.name = $"Palisade_Rail_{i}_{r}";
+                            rail.transform.SetParent(palisadeRoot, false);
+                            rail.transform.position = mid + Vector3.up * railY;
+                            rail.transform.rotation = rot;
+                            rail.transform.localScale = new Vector3(0.16f, 0.18f, segLen + 0.12f);
+                            ApplyMat(rail.GetComponent<Renderer>(), lashColor, litShader);
+                        }
+                    }
+                }
+
+                prevPostPos = postBase;
+            }
         }
 
         private static Transform BuildBeidouZone(Transform parent, Vector3 center, Shader litShader)
