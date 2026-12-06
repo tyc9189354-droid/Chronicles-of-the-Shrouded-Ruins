@@ -103,13 +103,42 @@ try {
     }
 
     Write-Host "[4/4] Uploading $($stagedPaths.Count) assets in batches..."
-    $batchSize = 25
+    $batchSize = 15
     for ($i = 0; $i -lt $stagedPaths.Count; $i += $batchSize) {
         $end = [math]::Min($i + $batchSize - 1, $stagedPaths.Count - 1)
         $batch = $stagedPaths[$i..$end]
         Write-Host "  Uploading batch $([math]::Floor($i / $batchSize) + 1) ($($i + 1)-$($end + 1) / $($stagedPaths.Count))..."
-        & gh release upload $tag @batch --clobber
-        if ($LASTEXITCODE -ne 0) { throw "Failed to upload batch starting at index $i." }
+
+        $uploaded = $false
+        for ($attempt = 1; $attempt -le 4; $attempt++) {
+            & gh release upload $tag @batch --clobber
+            if ($LASTEXITCODE -eq 0) {
+                $uploaded = $true
+                break
+            }
+            Write-Warning "Batch starting at index $i failed (attempt $attempt/4). Retrying in $($attempt * 2)s..."
+            Start-Sleep -Seconds ($attempt * 2)
+        }
+
+        if (-not $uploaded) {
+            Write-Warning "Batch starting at index $i failed after 4 attempts; falling back to per-file upload..."
+            foreach ($singleFile in $batch) {
+                $singleOk = $false
+                for ($fileAttempt = 1; $fileAttempt -le 3; $fileAttempt++) {
+                    & gh release upload $tag $singleFile --clobber
+                    if ($LASTEXITCODE -eq 0) {
+                        $singleOk = $true
+                        break
+                    }
+                    Start-Sleep -Seconds ($fileAttempt * 2)
+                }
+                if (-not $singleOk) {
+                    throw "Failed to upload asset '$singleFile' (batch starting at index $i)."
+                }
+            }
+        }
+
+        Start-Sleep -Milliseconds 350
     }
 
     Write-Host "Release '$tag' upload completed."
