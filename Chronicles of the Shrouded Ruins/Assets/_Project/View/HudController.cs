@@ -542,7 +542,7 @@ namespace ShroudedRuins.View
             _chargeFill.color = overcharged ? CinnabarRed : BronzeGold;
             _chargeLabel.text = _isCharging
                 ? (overcharged ? "【過載警戒】失去精準瞄準・隨機偏移" : $"蓄力引動中 {_chargeElapsed:0.0}s（過載閾值 {OverchargeThresholdPreview:0.0}s）")
-                : "左鍵 普攻/蓄力 | 右鍵 閃避 | F 御空 | E 佈陣 | R 打坐 | B 渡劫破境 | M 星圖 | G 互動";
+                : "左鍵 普攻/蓄力 | 右鍵 閃避 | 貼牆前推 攀爬 | F 御空 | E 佈陣 | R 打坐 | B 破境 | M 星圖 | G 互動";
         }
 
         private void RefreshStatusSnapshot()

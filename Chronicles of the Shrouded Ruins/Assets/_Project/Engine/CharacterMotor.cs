@@ -32,6 +32,12 @@ namespace ShroudedRuins.Engine
         [SerializeField] private float flightSprintSpeed = 20f;
         [SerializeField] private float flightVerticalSpeed = 8f;
 
+        [Header("Wall & Cliff Climbing")]
+        [SerializeField] private float climbSpeed = 4.2f;
+        [SerializeField] private float climbSprintSpeed = 6.5f;
+        [SerializeField] private float climbDetectDistance = 0.72f;
+        [SerializeField] private float minClimbSlopeAngle = 48f;
+
         private CharacterController _controller;
         private EntityActorTag _actorTag;
 
@@ -40,8 +46,11 @@ namespace ShroudedRuins.Engine
         private float _dodgeTimer;
         private float _dodgeCooldownTimer;
         private Vector3 _dodgeDirection;
+        private Vector3 _wallNormal;
+        private float _climbCooldownTimer;
 
         public bool IsFlying { get; private set; }
+        public bool IsClimbing { get; private set; }
         public bool IsDodging => _dodgeTimer > 0f;
         public bool IsGrounded => _controller != null && _controller.isGrounded;
 
@@ -64,6 +73,14 @@ namespace ShroudedRuins.Engine
         public void TriggerJump(JumpIntent intent)
         {
             if (IsFlying || IsDodging) return;
+            if (IsClimbing)
+            {
+                Vector3 kickAway = _wallNormal * 0.35f;
+                StopClimbing(0.35f);
+                _controller.Move(kickAway);
+                _verticalVelocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                return;
+            }
             if (_controller.isGrounded)
             {
                 _verticalVelocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
@@ -73,6 +90,7 @@ namespace ShroudedRuins.Engine
         public void TriggerDodge(DodgeIntent intent)
         {
             if (IsDodging || _dodgeCooldownTimer > 0f) return;
+            if (IsClimbing) StopClimbing(0.35f);
 
             Vector3 camForward = cameraRig != null ? cameraRig.ForwardXZ : transform.forward;
             Vector3 camRight = cameraRig != null ? cameraRig.RightXZ : transform.right;
@@ -107,6 +125,7 @@ namespace ShroudedRuins.Engine
             IsFlying = !IsFlying;
             if (IsFlying)
             {
+                if (IsClimbing) StopClimbing(0.25f);
                 _verticalVelocity = Vector3.zero;
                 // Lift slightly if grounded so flight immediately detaches cleanly
                 if (_controller.isGrounded)
@@ -137,6 +156,10 @@ namespace ShroudedRuins.Engine
             {
                 _dodgeCooldownTimer = Mathf.Max(0f, _dodgeCooldownTimer - dt);
             }
+            if (_climbCooldownTimer > 0f)
+            {
+                _climbCooldownTimer = Mathf.Max(0f, _climbCooldownTimer - dt);
+            }
 
             Vector3 planarMove = Vector3.zero;
 
@@ -157,6 +180,10 @@ namespace ShroudedRuins.Engine
             {
                 planarMove = UpdateFlightMovement(dt);
             }
+            else if (IsClimbing)
+            {
+                planarMove = UpdateClimbingMovement(dt);
+            }
             else
             {
                 planarMove = UpdateGroundMovement(dt);
@@ -173,6 +200,11 @@ namespace ShroudedRuins.Engine
             }
 
             Vector3 moveDir = GetCameraRelativePlanarDirection(_moveIntent.MoveInput);
+            if (TryStartClimbing(moveDir))
+            {
+                return Vector3.zero;
+            }
+
             float targetSpeed = _moveIntent.SprintHeld ? sprintSpeed : walkSpeed;
             Vector3 horizontalVel = moveDir * targetSpeed;
 
@@ -233,6 +265,99 @@ namespace ShroudedRuins.Engine
             }
         }
 
+        private bool TryStartClimbing(Vector3 moveDir)
+        {
+            if (_climbCooldownTimer > 0f || moveDir.sqrMagnitude < 0.05f) return false;
+
+            Vector3 origin = transform.position + Vector3.up * 0.95f;
+            if (Physics.SphereCast(origin, 0.25f, moveDir.normalized, out RaycastHit hit, climbDetectDistance, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (!IsClimbableSurface(hit)) return false;
+                if (Vector3.Angle(hit.normal, Vector3.up) < minClimbSlopeAngle) return false;
+
+                IsClimbing = true;
+                _wallNormal = hit.normal;
+                _verticalVelocity = Vector3.zero;
+                return true;
+            }
+            return false;
+        }
+
+        private Vector3 UpdateClimbingMovement(float dt)
+        {
+            if (_moveIntent.DescendHeld)
+            {
+                StopClimbing(0.35f);
+                return Vector3.zero;
+            }
+
+            Vector3 origin = transform.position + Vector3.up * 0.95f;
+            Vector3 probeDir = new Vector3(-_wallNormal.x, 0f, -_wallNormal.z);
+            if (probeDir.sqrMagnitude < 0.001f) probeDir = transform.forward;
+            probeDir.Normalize();
+
+            if (Physics.Raycast(origin, probeDir, out RaycastHit hit, 1.05f, ~0, QueryTriggerInteraction.Ignore) && IsClimbableSurface(hit))
+            {
+                if (Vector3.Angle(hit.normal, Vector3.up) >= 35f)
+                {
+                    _wallNormal = Vector3.Slerp(_wallNormal, hit.normal, 12f * dt);
+                }
+                else
+                {
+                    // Reached walkable top slope
+                    StopClimbing(0.35f);
+                    return Vector3.zero;
+                }
+            }
+            else
+            {
+                // Check for ledge mantle at top of wall
+                if (_moveIntent.MoveInput.y > 0.1f)
+                {
+                    Vector3 ledgeCheckStart = transform.position + Vector3.up * 2.15f + probeDir * 0.85f;
+                    if (Physics.Raycast(ledgeCheckStart, Vector3.down, 2.0f, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        _controller.Move(Vector3.up * 1.15f + probeDir * 0.72f);
+                    }
+                }
+                StopClimbing(0.4f);
+                return Vector3.zero;
+            }
+
+            Quaternion faceWall = Quaternion.LookRotation(probeDir, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, faceWall, rotationSpeed * dt);
+
+            Vector3 wallUp = Vector3.ProjectOnPlane(Vector3.up, _wallNormal).normalized;
+            if (wallUp.sqrMagnitude < 0.01f) wallUp = Vector3.up;
+            Vector3 wallRight = Vector3.Cross(Vector3.up, probeDir).normalized;
+
+            float speed = _moveIntent.SprintHeld ? climbSprintSpeed : climbSpeed;
+            Vector3 climbVel = (wallUp * _moveIntent.MoveInput.y + wallRight * _moveIntent.MoveInput.x) * speed;
+            Vector3 wallStick = -_wallNormal * 1.8f;
+            _controller.Move((climbVel + wallStick) * dt);
+
+            if (_moveIntent.MoveInput.y < -0.1f && _controller.isGrounded)
+            {
+                StopClimbing(0.25f);
+            }
+
+            return climbVel;
+        }
+
+        private void StopClimbing(float cooldown)
+        {
+            IsClimbing = false;
+            _climbCooldownTimer = cooldown;
+        }
+
+        private static bool IsClimbableSurface(RaycastHit hit)
+        {
+            if (hit.collider == null) return false;
+            if (hit.collider.GetComponentInParent<EntityActorTag>() != null) return false;
+            if (hit.collider.GetComponentInParent<HurtboxTarget>() != null) return false;
+            return true;
+        }
+
         private void PublishLocomotionState(float planarSpeed)
         {
             if (GameRuntimeContext.Instance == null || _actorTag == null) return;
@@ -242,6 +367,7 @@ namespace ShroudedRuins.Engine
                 ActorId = _actorTag.Id,
                 IsGrounded = IsGrounded,
                 IsFlying = IsFlying,
+                IsClimbing = IsClimbing,
                 IsDodging = IsDodging,
                 PlanarSpeed = planarSpeed
             });

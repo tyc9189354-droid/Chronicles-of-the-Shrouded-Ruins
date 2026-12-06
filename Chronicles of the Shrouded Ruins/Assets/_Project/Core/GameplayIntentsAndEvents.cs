@@ -41,6 +41,7 @@ namespace ShroudedRuins.Core
         public EntityId ActorId;
         public bool IsGrounded;
         public bool IsFlying;
+        public bool IsClimbing;
         public bool IsDodging;
         public float PlanarSpeed;
     }
