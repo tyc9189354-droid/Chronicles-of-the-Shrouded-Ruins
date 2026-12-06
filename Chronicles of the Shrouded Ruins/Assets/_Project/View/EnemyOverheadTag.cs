@@ -81,7 +81,9 @@ namespace ShroudedRuins.View
         {
             if (actorTag == null || evt.EntityId != actorTag.Id || _realmText == null) return;
             bool isNpc = actorTag.Role == ActorRole.Npc || actorTag.Role == ActorRole.LiuShen;
-            string realmName = CultivationPathCatalog.GetRealmName(pathType, evt.NewRealmLevel);
+            string realmName = (!isNpc && evt.NewRealmLevel == 0)
+                ? "野獸・無境界"
+                : CultivationPathCatalog.GetRealmName(pathType, evt.NewRealmLevel);
             string namePrefix = (isNpc && !string.IsNullOrEmpty(actorTag.DisplayName))
                 ? $"{actorTag.DisplayName}\n"
                 : string.Empty;

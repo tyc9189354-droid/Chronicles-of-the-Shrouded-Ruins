@@ -115,7 +115,7 @@ namespace ShroudedRuins.View
                 pos.y = terrain.SampleHeight(pos) + terrain.transform.position.y + 1.05f;
             }
 
-            int realmLevel = Random.Range(1, 11); // 搬血境初期 ~ 化靈境
+            int realmLevel = Random.value < 0.55f ? 0 : Random.Range(1, 11); // ~55% 無境界野獸, 45% 境界凶獸
             string beastName = PickBiomeBeastName(pos);
             float scale = 0.85f + realmLevel * 0.05f;
 

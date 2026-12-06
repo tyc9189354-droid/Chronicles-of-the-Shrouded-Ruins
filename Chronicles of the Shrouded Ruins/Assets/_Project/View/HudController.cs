@@ -63,7 +63,11 @@ namespace ShroudedRuins.View
         private Text _karmaTitleText;
         private Text _karmaPromptText;
         private Button[] _karmaButtons;
+        private Button[] _karmaTradeButtons;
+        private Text _karmaTradeHeaderText;
         private string _activeKarmaEventId;
+        private string _activeKarmaNpcId;
+        private readonly string[] _activeTradeOfferIds = new string[3];
 
         private bool _isMeditating;
         private float _meditationProgress;
@@ -111,6 +115,7 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
                 ctx.Bus.Subscribe<FlightRejectedEvent>(OnFlightRejected);
                 ctx.Bus.Subscribe<CultivationManualUnlockedEvent>(OnManualUnlocked);
+                ctx.Bus.Subscribe<TradeCompletedEvent>(OnTradeCompleted);
                 ctx.Bus.Subscribe<GameSavedEvent>(OnGameSaved);
                 ctx.Bus.Subscribe<GameLoadedEvent>(OnGameLoaded);
                 ctx.Bus.Subscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
@@ -139,6 +144,7 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<CombatCultivationGainedEvent>(OnCombatCultivationGained);
             ctx.Bus.Unsubscribe<FlightRejectedEvent>(OnFlightRejected);
             ctx.Bus.Unsubscribe<CultivationManualUnlockedEvent>(OnManualUnlocked);
+            ctx.Bus.Unsubscribe<TradeCompletedEvent>(OnTradeCompleted);
             ctx.Bus.Unsubscribe<GameSavedEvent>(OnGameSaved);
             ctx.Bus.Unsubscribe<GameLoadedEvent>(OnGameLoaded);
             ctx.Bus.Unsubscribe<AchievementUnlockedEvent>(OnAchievementUnlocked);
@@ -261,7 +267,8 @@ namespace ShroudedRuins.View
         {
             if (_karmaPanel == null) return;
             _activeKarmaEventId = evt.EventId;
-            _karmaTitleText.text = $"【因果錄】{evt.NpcDisplayName}";
+            _activeKarmaNpcId = evt.NpcId;
+            _karmaTitleText.text = $"【因果與交易】{evt.NpcDisplayName}";
             _karmaPromptText.text = evt.PromptText;
 
             for (int i = 0; i < _karmaButtons.Length; i++)
@@ -277,8 +284,64 @@ namespace ShroudedRuins.View
                 }
             }
 
+            RefreshKarmaTradeButtons();
             _karmaPanel.SetActive(true);
             UpdateCursorForPanels();
+        }
+
+        private void RefreshKarmaTradeButtons()
+        {
+            if (_karmaTradeButtons == null) return;
+            int stones = GameRuntimeContext.Instance != null
+                ? GameRuntimeContext.Instance.StateStore.Snapshot.GetItemCount(NpcTradeCatalog.SpiritStoneItemId)
+                : 0;
+            if (_karmaTradeHeaderText != null)
+            {
+                _karmaTradeHeaderText.text = $"— 此界功法與兵刃交易（持有靈石：{stones}）—";
+            }
+
+            var offers = NpcTradeCatalog.GetOffersForNpc(_activeKarmaNpcId);
+            for (int i = 0; i < _karmaTradeButtons.Length; i++)
+            {
+                if (i < offers.Length)
+                {
+                    _activeTradeOfferIds[i] = offers[i].OfferId;
+                    _karmaTradeButtons[i].gameObject.SetActive(true);
+                    string tag = offers[i].Category == TradeItemCategory.CultivationManual ? "[功法]" : $"[兵刃 +{offers[i].BonusDamage:0}]";
+                    _karmaTradeButtons[i].GetComponentInChildren<Text>().text = $"{tag} {offers[i].DisplayName}（{offers[i].CostSpiritStones} 靈石）";
+                }
+                else
+                {
+                    _activeTradeOfferIds[i] = null;
+                    _karmaTradeButtons[i].gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void OnTradeCompleted(TradeCompletedEvent evt)
+        {
+            if (_combatFeedText != null)
+            {
+                _combatFeedText.color = evt.Succeeded ? JadeGreen : CinnabarRed;
+                _combatFeedText.text = evt.Message;
+                _feedTimer = 2.8f;
+            }
+            if (_karmaPanel != null && _karmaPanel.activeSelf)
+            {
+                RefreshKarmaTradeButtons();
+            }
+        }
+
+        private void RequestTradeOffer(int index)
+        {
+            if (index < 0 || index >= _activeTradeOfferIds.Length) return;
+            string offerId = _activeTradeOfferIds[index];
+            if (string.IsNullOrEmpty(offerId)) return;
+            GameRuntimeContext.Instance?.Bus.Publish(new UiTradeOfferRequestEvent
+            {
+                NpcId = _activeKarmaNpcId,
+                OfferId = offerId
+            });
         }
 
         private void OnWorldNodeTraveled(WorldNodeTravelRequestedEvent evt)
@@ -569,8 +632,9 @@ namespace ShroudedRuins.View
                 ? CultivationPathCatalog.GetRealmName(CultivationPathType.JinHua, snap.GetRealmLevel(CultivationPathType.JinHua))
                 : "未習得";
 
+            int stones = snap.GetItemCount(NpcTradeCatalog.SpiritStoneItemId);
             _statusText.text =
-                $"<size=20><b>【{eraName}】</b></size>\n" +
+                $"<size=20><b>【{eraName}】</b></size>  <size=14>靈石：{stones}</size>\n" +
                 $"亂古[{luanName}] 秘境[{miName}] 進化[{jinName}]\n" +
                 $"道基純度：{snap.DaoPurity:0}  |  雜質：{snap.Impurities:0}\n" +
                 $"壽元：{snap.LifespanRemainingYears:0.0} 年  |  輪迴：{snap.SamsaraMastery * 100f:0}%（第 {snap.ReincarnationCount + 1} 世）";
@@ -715,16 +779,24 @@ namespace ShroudedRuins.View
             CreateButton(_starMapPanel.transform, "崑崙場域（煉獄）", new Vector2(0f, -161f), new Vector2(250f, 42f), () => RequestTravel("node_kunlun"));
             _starMapPanel.SetActive(false);
 
-            // Center Karma Dialogue Panel
-            _karmaPanel = CreatePanel(canvasGo.transform, "KarmaPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540f, 310f));
-            _karmaTitleText = CreateText(_karmaPanel.transform, "KarmaTitle", "【因果錄】", 22, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -16f), new Vector2(500f, 34f));
-            _karmaPromptText = CreateText(_karmaPanel.transform, "KarmaPrompt", "", 17, Color.white, TextAnchor.UpperLeft, new Vector2(0f, -60f), new Vector2(480f, 70f));
+            // Center Karma & NPC Trade Panel
+            _karmaPanel = CreatePanel(canvasGo.transform, "KarmaPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(560f, 470f));
+            _karmaTitleText = CreateText(_karmaPanel.transform, "KarmaTitle", "【因果與交易】", 22, BronzeGold, TextAnchor.UpperCenter, new Vector2(0f, -14f), new Vector2(520f, 34f));
+            _karmaPromptText = CreateText(_karmaPanel.transform, "KarmaPrompt", "", 16, Color.white, TextAnchor.UpperLeft, new Vector2(0f, -54f), new Vector2(500f, 64f));
 
             _karmaButtons = new Button[3];
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
-                _karmaButtons[i] = CreateButton(_karmaPanel.transform, $"選項 {i + 1}", new Vector2(0f, -140f - i * 48f), new Vector2(460f, 40f), () => SelectKarmaChoice(idx));
+                _karmaButtons[i] = CreateButton(_karmaPanel.transform, $"選項 {i + 1}", new Vector2(0f, -124f - i * 44f), new Vector2(490f, 38f), () => SelectKarmaChoice(idx));
+            }
+
+            _karmaTradeHeaderText = CreateText(_karmaPanel.transform, "TradeHeader", "— 此界功法與兵刃交易 —", 15, BronzeGold, TextAnchor.MiddleCenter, new Vector2(0f, -264f), new Vector2(500f, 26f));
+            _karmaTradeButtons = new Button[3];
+            for (int i = 0; i < 3; i++)
+            {
+                int tIdx = i;
+                _karmaTradeButtons[i] = CreateButton(_karmaPanel.transform, $"交易 {i + 1}", new Vector2(0f, -296f - i * 44f), new Vector2(490f, 38f), () => RequestTradeOffer(tIdx));
             }
             _karmaPanel.SetActive(false);
 

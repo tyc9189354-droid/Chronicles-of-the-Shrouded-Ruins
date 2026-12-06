@@ -107,7 +107,7 @@ namespace ShroudedRuins.View.Editor
 
             // Wild Beasts outside Stone Village in the Great Wilderness hunting grounds + Dynamic Spawner
             daHuangRoot.AddComponent<WildBeastSpawner>();
-            BuildEnemyPuppet(daHuangRoot.transform, "Beast_CrimsonFlame", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 56f) + 1.0f, 56f), litShader, realmLevel: 2);
+            BuildEnemyPuppet(daHuangRoot.transform, "Beast_CrimsonFlame", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 56f) + 1.0f, 56f), litShader, realmLevel: 0);
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_WildWolf", new Vector3(28f, SampleTerrainY(daHuangTerrain, 28f, 78f) + 1.0f, 78f), litShader, realmLevel: 4);
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_IronOx", new Vector3(-34f, SampleTerrainY(daHuangTerrain, -34f, 82f) + 1.0f, 82f), litShader, realmLevel: 6);
             BuildEnemyPuppet(daHuangRoot.transform, "Beast_AncientRemnant", new Vector3(0f, SampleTerrainY(daHuangTerrain, 0f, 125f) + 1.0f, 125f), litShader, realmLevel: 10);
@@ -1427,14 +1427,10 @@ namespace ShroudedRuins.View.Editor
                 }
                 if (starterArmature != null)
                 {
-                    ApplyStarterCharacterSkin(
+                    XianxiaCharacterOutfitBuilder.ApplyOutfit(
                         modelInstance,
-                        bodyColor: new Color(0.11f, 0.11f, 0.15f),   // 玄墨黑戰甲
-                        armsColor: new Color(0.82f, 0.64f, 0.24f),   // 古銅金臂甲
-                        legsColor: new Color(0.08f, 0.08f, 0.11f),   // 深墨護腿
-                        emissionColor: new Color(0.85f, 0.66f, 0.22f) * 0.45f,
-                        litShader: litShader,
-                        accessoryType: "hero_sword");
+                        XianxiaCharacterOutfitBuilder.GetPlayerProfile(),
+                        litShader);
                 }
             }
             else
@@ -1446,7 +1442,7 @@ namespace ShroudedRuins.View.Editor
                     new Color(0.11f, 0.11f, 0.14f),
                     new Color(0.85f, 0.68f, 0.26f),
                     litShader,
-                    withAuraRing: true);
+                    withAuraRing: false);
             }
 
             var trail = player.AddComponent<TrailRenderer>();
@@ -1652,125 +1648,10 @@ namespace ShroudedRuins.View.Editor
 
         private static void ApplyNpcSkinByRole(GameObject modelInstance, string npcId, Color auraColor, Shader litShader)
         {
-            switch (npcId)
-            {
-                case "npc_shiyunfeng": // 老族長・石雲峰：灰白麻袍 + 蒼銀袖 + 竹編斗笠
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.66f, 0.64f, 0.58f), new Color(0.82f, 0.80f, 0.74f), new Color(0.28f, 0.24f, 0.20f),
-                        null, litShader, "bamboo_hat");
-                    break;
-                case "npc_shilinhu": // 狩獵隊長・石林虎：赤銅重甲 + 虎皮棕臂 + 骨矛
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.62f, 0.26f, 0.16f), new Color(0.78f, 0.52f, 0.24f), new Color(0.22f, 0.16f, 0.14f),
-                        new Color(0.75f, 0.35f, 0.15f) * 0.35f, litShader, "spear");
-                    break;
-                case "npc_shihao": // 少年石昊（小不點）：赤金亮甲 + 獸皮暖棕 + 至尊金輝
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.92f, 0.72f, 0.24f), new Color(0.74f, 0.46f, 0.26f), new Color(0.24f, 0.18f, 0.14f),
-                        new Color(0.95f, 0.78f, 0.25f) * 0.65f, litShader, "aura_ring");
-                    break;
-                case "npc_ermeng": // 石村・二猛：荒原土褐戰衣
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.48f, 0.38f, 0.26f), new Color(0.65f, 0.52f, 0.35f), new Color(0.20f, 0.16f, 0.14f),
-                        null, litShader, null);
-                    break;
-                case "npc_shifeijiao": // 石村・石飛蛟：古銅鍛造武服
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.42f, 0.32f, 0.24f), new Color(0.72f, 0.54f, 0.28f), new Color(0.18f, 0.15f, 0.14f),
-                        null, litShader, null);
-                    break;
-                case "npc_yefan": // 葉凡（荒古聖體）：星辰湛藍長衣 + 聖體金輝
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.18f, 0.42f, 0.86f), new Color(0.92f, 0.76f, 0.30f), new Color(0.10f, 0.16f, 0.32f),
-                        new Color(0.30f, 0.65f, 1.0f) * 0.7f, litShader, "aura_ring");
-                    break;
-                case "npc_chufeng": // 楚風（場域宗師）：幽翠青袍 + 符文青金
-                    ApplyStarterCharacterSkin(modelInstance,
-                        new Color(0.16f, 0.58f, 0.44f), new Color(0.32f, 0.88f, 0.68f), new Color(0.08f, 0.18f, 0.16f),
-                        new Color(0.28f, 0.88f, 0.65f) * 0.65f, litShader, "aura_ring");
-                    break;
-                default:
-                    ApplyStarterCharacterSkin(modelInstance,
-                        auraColor * 0.75f, auraColor, new Color(0.18f, 0.18f, 0.20f),
-                        auraColor * 0.3f, litShader, null);
-                    break;
-            }
-        }
-
-        private static void ApplyStarterCharacterSkin(
-            GameObject modelInstance,
-            Color bodyColor,
-            Color armsColor,
-            Color legsColor,
-            Color? emissionColor,
-            Shader litShader,
-            string accessoryType)
-        {
-            if (litShader == null) litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-
-            foreach (var r in modelInstance.GetComponentsInChildren<Renderer>(true))
-            {
-                var oldMats = r.sharedMaterials;
-                var newMats = new Material[oldMats.Length];
-                for (int i = 0; i < oldMats.Length; i++)
-                {
-                    string matName = oldMats[i] != null ? oldMats[i].name : string.Empty;
-                    Color slotColor = matName.Contains("Arm", System.StringComparison.OrdinalIgnoreCase) ? armsColor
-                                    : (matName.Contains("Leg", System.StringComparison.OrdinalIgnoreCase) ? legsColor : bodyColor);
-
-                    var mat = new Material(litShader);
-                    mat.color = slotColor;
-                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", slotColor);
-                    if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.42f);
-                    if (emissionColor.HasValue)
-                    {
-                        mat.EnableKeyword("_EMISSION");
-                        mat.SetColor("_EmissionColor", emissionColor.Value);
-                    }
-                    newMats[i] = mat;
-                }
-                r.sharedMaterials = newMats;
-            }
-
-            if (accessoryType == "bamboo_hat")
-            {
-                var hat = new GameObject("Accessory_BambooHat");
-                hat.transform.SetParent(modelInstance.transform, false);
-                hat.transform.localPosition = new Vector3(0f, 1.66f, 0f);
-                hat.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.CreateConicalHatMesh(16, 0.48f, 0.22f);
-                var mr = hat.AddComponent<MeshRenderer>();
-                ApplyMat(mr, new Color(0.62f, 0.50f, 0.28f), litShader);
-            }
-            else if (accessoryType == "hero_sword")
-            {
-                var sword = new GameObject("Accessory_BackSpiritSword");
-                sword.transform.SetParent(modelInstance.transform, false);
-                sword.transform.localPosition = new Vector3(0f, 1.05f, -0.24f);
-                sword.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
-                sword.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.CreateSwordBladeMesh(0.11f, 0.04f, 1.25f);
-                ApplyMat(sword.AddComponent<MeshRenderer>(), new Color(0.95f, 0.84f, 0.45f), litShader, new Color(0.95f, 0.78f, 0.25f) * 1.8f);
-                AttachAuraHalo(modelInstance.transform, new Color(0.90f, 0.72f, 0.28f), litShader);
-            }
-            else if (accessoryType == "spear")
-            {
-                var spear = CreatePart(modelInstance.transform, PrimitiveType.Cylinder, "Accessory_BackSpear", new Vector3(0f, 1.15f, -0.24f), new Vector3(0.05f, 0.95f, 0.05f), new Color(0.35f, 0.22f, 0.14f), litShader);
-                spear.transform.localRotation = Quaternion.Euler(0f, 0f, -20f);
-            }
-            else if (accessoryType == "aura_ring")
-            {
-                AttachAuraHalo(modelInstance.transform, emissionColor ?? bodyColor, litShader);
-            }
-        }
-
-        private static void AttachAuraHalo(Transform parent, Color glowColor, Shader litShader)
-        {
-            var halo = new GameObject("Accessory_SpiritHalo");
-            halo.transform.SetParent(parent, false);
-            halo.transform.localPosition = new Vector3(0f, 1.25f, -0.26f);
-            halo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            halo.transform.localScale = new Vector3(0.55f, 0.55f, 0.55f);
-            halo.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.GetTorusRingMesh();
-            ApplyMat(halo.AddComponent<MeshRenderer>(), glowColor, litShader, glowColor * 1.9f);
+            XianxiaCharacterOutfitBuilder.ApplyOutfit(
+                modelInstance,
+                XianxiaCharacterOutfitBuilder.GetNpcProfile(npcId, auraColor),
+                litShader);
         }
 
         private static void BuildEnemyPuppet(Transform parent, string enemyName, Vector3 pos, Shader litShader, int realmLevel = 1)

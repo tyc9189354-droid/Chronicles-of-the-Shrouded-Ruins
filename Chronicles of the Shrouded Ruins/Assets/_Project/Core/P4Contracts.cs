@@ -67,6 +67,26 @@ namespace ShroudedRuins.Core
         public string Description;
     }
 
+    public struct UiTradeOfferRequestEvent : IGameEvent
+    {
+        public string NpcId;
+        public string OfferId;
+    }
+
+    public struct TradeCompletedEvent : IGameEvent
+    {
+        public bool Succeeded;
+        public string Message;
+    }
+
+    public struct WeaponEquippedEvent : IGameEvent
+    {
+        public EntityId ActorId;
+        public string WeaponId;
+        public string WeaponName;
+        public float BonusDamage;
+    }
+
     public readonly struct AchievementDefinition
     {
         public readonly string Id;

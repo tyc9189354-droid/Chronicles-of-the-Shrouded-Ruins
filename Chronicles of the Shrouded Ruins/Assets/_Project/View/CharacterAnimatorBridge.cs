@@ -27,6 +27,9 @@ namespace ShroudedRuins.View
         private bool _isClimbing;
         private bool _isMantling;
         private float _planarSpeed;
+        private CombatState _combatState;
+        private GameObject _equippedWeaponGo;
+        private bool _hasEquippedWeapon;
         private float _climbPhase;
         private float _mantleElapsed;
         private float _lastLocomotionEventTime = -10f;
@@ -66,6 +69,7 @@ namespace ShroudedRuins.View
             if (ctx == null) return;
             ctx.Bus.Subscribe<LocomotionStateChangedEvent>(OnLocomotionChanged);
             ctx.Bus.Subscribe<CombatStateChangedEvent>(OnCombatStateChanged);
+            ctx.Bus.Subscribe<WeaponEquippedEvent>(OnWeaponEquipped);
         }
 
         private void OnDisable()
@@ -74,6 +78,7 @@ namespace ShroudedRuins.View
             if (ctx == null) return;
             ctx.Bus.Unsubscribe<LocomotionStateChangedEvent>(OnLocomotionChanged);
             ctx.Bus.Unsubscribe<CombatStateChangedEvent>(OnCombatStateChanged);
+            ctx.Bus.Unsubscribe<WeaponEquippedEvent>(OnWeaponEquipped);
         }
 
         private void OnLocomotionChanged(LocomotionStateChangedEvent evt)
@@ -102,7 +107,39 @@ namespace ShroudedRuins.View
         private void OnCombatStateChanged(CombatStateChangedEvent evt)
         {
             if (animator == null || actorTag == null || evt.ActorId != actorTag.Id) return;
+            _combatState = evt.NewState;
             if (_hasCombatState) animator.SetInteger(CombatStateHash, (int)evt.NewState);
+        }
+
+        private void OnWeaponEquipped(WeaponEquippedEvent evt)
+        {
+            if (actorTag == null || evt.ActorId != actorTag.Id) return;
+            _hasEquippedWeapon = !string.IsNullOrEmpty(evt.WeaponId);
+            if (_equippedWeaponGo != null) Destroy(_equippedWeaponGo);
+            if (!_hasEquippedWeapon || animator == null) return;
+
+            Transform hand = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : animator.transform;
+            if (hand == null) hand = animator.transform;
+
+            _equippedWeaponGo = new GameObject($"Equipped_{evt.WeaponId}");
+            _equippedWeaponGo.transform.SetParent(hand, false);
+            _equippedWeaponGo.transform.localPosition = new Vector3(0f, 0.04f, 0.02f);
+            _equippedWeaponGo.transform.localRotation = Quaternion.Euler(85f, 0f, 0f);
+            float bladeLen = evt.WeaponId.Contains("spear") ? 1.65f : 1.15f;
+            float bladeWidth = evt.WeaponId.Contains("sword") ? 0.14f : 0.10f;
+            _equippedWeaponGo.AddComponent<MeshFilter>().sharedMesh = ProceduralMeshLibrary.CreateSwordBladeMesh(bladeWidth, 0.04f, bladeLen);
+            var mr = _equippedWeaponGo.AddComponent<MeshRenderer>();
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (lit != null)
+            {
+                var mat = new Material(lit);
+                Color col = evt.WeaponId.Contains("kunlun") ? new Color(0.28f, 0.88f, 0.65f)
+                          : (evt.WeaponId.Contains("beidou") ? new Color(0.32f, 0.65f, 0.98f) : new Color(0.92f, 0.74f, 0.30f));
+                mat.color = col;
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", col * 1.4f);
+                mr.sharedMaterial = mat;
+            }
         }
 
         private void LateUpdate()
@@ -149,6 +186,39 @@ namespace ShroudedRuins.View
             {
                 animator.transform.localPosition = Vector3.Lerp(animator.transform.localPosition, Vector3.zero, Time.deltaTime * 12f);
                 animator.transform.localRotation = Quaternion.Slerp(animator.transform.localRotation, Quaternion.identity, Time.deltaTime * 12f);
+                if (animator.isHuman && (_combatState == CombatState.Windup || _combatState == CombatState.Active || _combatState == CombatState.Charging))
+                {
+                    ApplyAttackPose();
+                }
+            }
+        }
+
+        private void ApplyAttackPose()
+        {
+            Transform root = animator.transform;
+            var rUpperArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var rLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var rHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            var lUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            var lLowerArm = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            var lHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+
+            if (_combatState == CombatState.Charging || _combatState == CombatState.Windup)
+            {
+                // Cock fist / weapon back
+                AimBone(rUpperArm, rLowerArm, root.TransformDirection(new Vector3(0.45f, 0.15f, -0.55f)));
+                AimBone(rLowerArm, rHand, root.TransformDirection(new Vector3(0.25f, 0.45f, 0.65f)));
+                AimBone(lUpperArm, lLowerArm, root.TransformDirection(new Vector3(-0.35f, 0.10f, 0.55f)));
+                AimBone(lLowerArm, lHand, root.TransformDirection(new Vector3(-0.15f, 0.55f, 0.45f)));
+            }
+            else if (_combatState == CombatState.Active)
+            {
+                // Forward fist punch or weapon strike
+                Vector3 strikeDir = _hasEquippedWeapon
+                    ? new Vector3(-0.20f, -0.15f, 0.92f)
+                    : new Vector3(0.05f, 0.12f, 0.98f);
+                AimBone(rUpperArm, rLowerArm, root.TransformDirection(strikeDir));
+                AimBone(rLowerArm, rHand, root.TransformDirection(strikeDir));
             }
         }
 

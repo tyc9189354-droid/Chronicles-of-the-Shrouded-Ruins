@@ -47,6 +47,8 @@ namespace ShroudedRuins.Core
         public IReadOnlyCollection<string> UnlockedAchievements => _unlockedAchievements;
         public IReadOnlyCollection<CultivationPathType> UnlockedPaths => _unlockedPaths;
         public CultivationPathType SelectedCultivationPath { get; internal set; } = CultivationPathType.LuanGu;
+        public string EquippedWeaponId { get; internal set; } = string.Empty;
+        public bool HasEquippedWeapon => !string.IsNullOrEmpty(EquippedWeaponId);
 
         internal readonly Dictionary<CultivationPathType, int> _pathRealms = new Dictionary<CultivationPathType, int>();
         internal readonly Dictionary<CultivationPathType, float> _pathExps = new Dictionary<CultivationPathType, float>();
@@ -127,6 +129,11 @@ namespace ShroudedRuins.Core
             if (!_state.IsPathUnlocked(path)) return false;
             _state.SelectedCultivationPath = path;
             return true;
+        }
+
+        public void EquipWeapon(string weaponId)
+        {
+            _state.EquippedWeaponId = weaponId ?? string.Empty;
         }
         public void SetDaoFoundation(float purity, float impurities)
         {

@@ -85,6 +85,7 @@ namespace ShroudedRuins.Engine
             ctx.Bus.Subscribe<UiApplySettingsRequestEvent>(OnUiApplySettings);
             ctx.Bus.Subscribe<KarmaChoiceAppliedEvent>(_ => SyncPlayerDatabase());
             ctx.Bus.Subscribe<AchievementUnlockedEvent>(_ => SyncPlayerDatabase());
+            ctx.Bus.Subscribe<UiTradeOfferRequestEvent>(OnUiTradeOffer);
             SyncPlayerDatabase();
         }
 
@@ -106,6 +107,7 @@ namespace ShroudedRuins.Engine
                 ctx.Bus.Unsubscribe<UiStartNewGameRequestEvent>(OnUiStartNewGame);
                 ctx.Bus.Unsubscribe<UiLoadGameRequestEvent>(OnUiLoadGame);
                 ctx.Bus.Unsubscribe<UiApplySettingsRequestEvent>(OnUiApplySettings);
+                ctx.Bus.Unsubscribe<UiTradeOfferRequestEvent>(OnUiTradeOffer);
             }
             _tribulationSystem?.Dispose();
             _samsaraSystem?.Dispose();
@@ -241,11 +243,81 @@ namespace ShroudedRuins.Engine
         private void OnEntityDefeated(EntityDefeatedEvent evt)
         {
             if (_playerActor == null || evt.KillerId != _playerActor.Id) return;
+            var ctx = GameRuntimeContext.Instance;
+            int enemyRealm = combatLoop != null ? combatLoop.GetActorRealmLevel(evt.EntityId) : 0;
+            if (ctx != null)
+            {
+                int stonesEarned = 10 + enemyRealm * 15;
+                ctx.StateStore.AddItemCount(NpcTradeCatalog.SpiritStoneItemId, stonesEarned);
+            }
             if (_cultivationSystem != null && combatLoop != null)
             {
-                int enemyRealm = combatLoop.GetActorRealmLevel(evt.EntityId);
                 _cultivationSystem.GrantHigherRealmCombatExp(GetActiveEraPath(), enemyRealm, 0.4f);
             }
+        }
+
+        private void OnUiTradeOffer(UiTradeOfferRequestEvent evt)
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx == null || _playerActor == null) return;
+            if (!NpcTradeCatalog.TryGetOffer(evt.OfferId, out var offer)) return;
+
+            int stones = ctx.StateStore.Snapshot.GetItemCount(NpcTradeCatalog.SpiritStoneItemId);
+            if (stones < offer.CostSpiritStones)
+            {
+                ctx.Bus.Publish(new TradeCompletedEvent
+                {
+                    Succeeded = false,
+                    Message = $"靈石不足！需要 {offer.CostSpiritStones} 靈石（目前持有 {stones}）。"
+                });
+                return;
+            }
+
+            if (offer.Category == TradeItemCategory.CultivationManual && ctx.StateStore.Snapshot.IsPathUnlocked(offer.UnlockPath))
+            {
+                ctx.Bus.Publish(new TradeCompletedEvent
+                {
+                    Succeeded = false,
+                    Message = $"已習得 {offer.DisplayName}，無需重複購買。"
+                });
+                return;
+            }
+
+            ctx.StateStore.AddItemCount(NpcTradeCatalog.SpiritStoneItemId, -offer.CostSpiritStones);
+
+            if (offer.Category == TradeItemCategory.CultivationManual)
+            {
+                ctx.StateStore.UnlockCultivationPath(offer.UnlockPath);
+                ctx.Bus.Publish(new CultivationManualUnlockedEvent
+                {
+                    Path = offer.UnlockPath,
+                    ManualId = offer.OfferId,
+                    DisplayName = offer.DisplayName
+                });
+                ctx.Bus.Publish(new TradeCompletedEvent
+                {
+                    Succeeded = true,
+                    Message = $"交易成功！習得 {offer.DisplayName}（消耗 {offer.CostSpiritStones} 靈石）。"
+                });
+            }
+            else
+            {
+                ctx.StateStore.AddItemCount(offer.OfferId, 1);
+                ctx.StateStore.EquipWeapon(offer.OfferId);
+                ctx.Bus.Publish(new WeaponEquippedEvent
+                {
+                    ActorId = _playerActor.Id,
+                    WeaponId = offer.OfferId,
+                    WeaponName = offer.DisplayName,
+                    BonusDamage = offer.BonusDamage
+                });
+                ctx.Bus.Publish(new TradeCompletedEvent
+                {
+                    Succeeded = true,
+                    Message = $"交易成功！裝備 {offer.DisplayName}（攻擊 +{offer.BonusDamage:0}，消耗 {offer.CostSpiritStones} 靈石）。"
+                });
+            }
+            SyncPlayerDatabase();
         }
 
         private void OnLocomotionChanged(LocomotionStateChangedEvent evt)

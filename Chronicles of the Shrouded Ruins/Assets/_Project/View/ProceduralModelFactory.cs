@@ -678,6 +678,17 @@ namespace ShroudedRuins.View
                 if (actor == null) continue;
                 Transform t = actor.transform;
 
+                // Ensure unarmed player has no starting sword or aura halo
+                if (actor.IsPlayer)
+                {
+                    DisableLegacyParts(t, "Accessory_BackSpiritSword", "Accessory_SpiritHalo", "XianxiaOutfit_BackSpiritSword", "XianxiaOutfit_SpiritHalo");
+                    Transform modelChild = t.Find("StarterAssets_PlayerModel");
+                    if (modelChild != null)
+                    {
+                        DisableLegacyParts(modelChild, "Accessory_BackSpiritSword", "Accessory_SpiritHalo", "XianxiaOutfit_BackSpiritSword", "XianxiaOutfit_SpiritHalo");
+                    }
+                }
+
                 if (t.Find("RobeBody") != null)
                 {
                     DisableLegacyParts(t, "RobeBody", "BronzeBelt", "Head", "HairCrown", "BackSpiritSword");
