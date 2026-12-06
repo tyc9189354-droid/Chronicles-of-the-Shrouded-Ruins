@@ -109,5 +109,99 @@ namespace ShroudedRuins.Tests.EditMode
             bus.Publish(new HitResolvedEvent { AttackerId = player, TargetId = allyNpc, TriggeredInterrupt = true });
             Assert.AreEqual(55, store.Snapshot.GetNpcAffinity("npc_shihao"));
         }
+
+        [Test]
+        public void NormalNpc_LethalHit_ClampsAt1Hp_RetreatsToVillage_AndHealsOverTime()
+        {
+            var clock = new GameClock();
+            var bus = new EventBus();
+            var store = new GameStateStore();
+            var combat = new ActionCombatSystem(clock, bus, store);
+            using var ai = new NpcFactionAiSystem(clock, bus, store, seed: 1) { HealDurationSeconds = 5f };
+
+            var attacker = new EntityId(1);
+            var normalNpc = new EntityId(2);
+            combat.RegisterActor(attacker, 200f, 100f, 10f, realmLevel: 5, attackPower: 500f);
+            combat.RegisterActor(normalNpc, 200f, 100f, 0f, realmLevel: 1, attackPower: 10f, isNonLethalNpc: true);
+            ai.RegisterNpc(normalNpc, "npc_shihao", isLiuShen: false, moveSpeed: 10f, disposition: DispositionAlignment.Friendly);
+
+            bool defeatedFired = false;
+            bool criticallyInjuredFired = false;
+            bool healingCompletedFired = false;
+            bus.Subscribe<EntityDefeatedEvent>(e => { if (e.EntityId == normalNpc) defeatedFired = true; });
+            bus.Subscribe<NpcCriticallyInjuredEvent>(e => { if (e.EntityId == normalNpc) criticallyInjuredFired = true; });
+            bus.Subscribe<NpcHealingCompletedEvent>(e => { if (e.EntityId == normalNpc) healingCompletedFired = true; });
+
+            // Massive lethal hit -> clamps at 1 HP, no EntityDefeatedEvent
+            combat.SubmitHitReport(new HitReport
+            {
+                AttackerId = attacker,
+                TargetId = normalNpc,
+                TechniqueId = "test_heavy",
+                ResolvedStats = new ResolvedTechniqueStats { DamageMultiplier = 1f, DamageNature = DamageNature.DirectHit },
+                BaseDamage = 999f,
+                CenterDistanceRatio = 0f,
+                Nature = DamageNature.DirectHit
+            });
+
+            Assert.AreEqual(1f, combat.GetHealth(normalNpc), 0.01f);
+            Assert.IsFalse(defeatedFired);
+            Assert.IsTrue(criticallyInjuredFired);
+            Assert.AreEqual(NpcRecoveryState.RetreatingToVillage, ai.GetRecoveryState(normalNpc));
+
+            // Walk back from (0, 0, 40) toward village center (0, 0, 0)
+            Vector3 npcPos = new Vector3(0f, 0f, 40f);
+            for (int i = 0; i < 4; i++)
+            {
+                clock.Tick(1f);
+                ai.Tick(
+                    Vector3.zero,
+                    null,
+                    id => combat.GetHealth(id) > 0f,
+                    _ => npcPos,
+                    (id, step) => { if (id == normalNpc) npcPos += step; },
+                    null,
+                    (id, amount) => combat.HealActor(id, amount),
+                    id => combat.GetHealth(id),
+                    id => combat.GetMaxHealth(id));
+            }
+
+            // Now inside village heal radius -> HealingInVillage, healing takes time (not instant!)
+            Assert.AreEqual(NpcRecoveryState.HealingInVillage, ai.GetRecoveryState(normalNpc));
+            Assert.IsFalse(healingCompletedFired);
+
+            clock.Tick(2f);
+            ai.Tick(
+                Vector3.zero,
+                null,
+                id => combat.GetHealth(id) > 0f,
+                _ => npcPos,
+                (id, step) => { if (id == normalNpc) npcPos += step; },
+                null,
+                (id, amount) => combat.HealActor(id, amount),
+                id => combat.GetHealth(id),
+                id => combat.GetMaxHealth(id));
+
+            Assert.Greater(combat.GetHealth(normalNpc), 1f);
+            Assert.Less(combat.GetHealth(normalNpc), 200f);
+            Assert.IsFalse(healingCompletedFired);
+
+            // Finish remaining heal duration
+            clock.Tick(3.5f);
+            ai.Tick(
+                Vector3.zero,
+                null,
+                id => combat.GetHealth(id) > 0f,
+                _ => npcPos,
+                (id, step) => { if (id == normalNpc) npcPos += step; },
+                null,
+                (id, amount) => combat.HealActor(id, amount),
+                id => combat.GetHealth(id),
+                id => combat.GetMaxHealth(id));
+
+            Assert.AreEqual(200f, combat.GetHealth(normalNpc), 0.01f);
+            Assert.IsTrue(healingCompletedFired);
+            Assert.AreEqual(NpcRecoveryState.None, ai.GetRecoveryState(normalNpc));
+        }
     }
 }

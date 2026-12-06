@@ -47,6 +47,8 @@
 | `HitResolvedEvent` | `Core/CombatContracts.cs` | `Systems/ActionCombatSystem.cs` | `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `Systems/ProficiencySystem.cs`, `Engine/CombatLoopController.cs`, `Engine/ProgressionLoopController.cs`, `View/HudController.cs`, `View/SpatialAudioController.cs`, `View/Vfx3DPoolManager.cs` |
 | `EntityHealthChangedEvent` | `Core/CombatContracts.cs` | `Systems/ActionCombatSystem.cs` | `View/EnemyOverheadTag.cs`, `View/HudController.cs` |
 | `EntityDefeatedEvent` | `Core/CombatContracts.cs` | `Systems/ActionCombatSystem.cs`, `Systems/CharacterSystem.cs` | `Systems/AchievementSystem.cs`, `Systems/EnemyAiSystem.cs`, `Systems/NpcFactionAiSystem.cs`, `Systems/SamsaraSystem.cs`, `Systems/TribulationSystem.cs`, `Engine/ProgressionLoopController.cs`, `View/EnemyOverheadTag.cs`, `View/WildBeastSpawner.cs` |
+| `NpcCriticallyInjuredEvent` | `Core/CombatContracts.cs` | `Systems/ActionCombatSystem.cs` | `Systems/NpcFactionAiSystem.cs`, `Engine/VillageNpcWanderController.cs`, `View/EnemyOverheadTag.cs` |
+| `NpcHealingCompletedEvent` | `Core/CombatContracts.cs` | `Systems/NpcFactionAiSystem.cs` | `Engine/VillageNpcWanderController.cs`, `View/EnemyOverheadTag.cs` |
 | `ProficiencyGainedEvent` | `Core/CombatContracts.cs` | `Systems/ProficiencySystem.cs` | （待接 UI / VFX） |
 | `CultivationBreakthroughEvent` | `Core/P3Contracts.cs` | `Systems/CultivationSystem.cs` | `Systems/AchievementSystem.cs`, `Engine/ProgressionLoopController.cs`, `View/HudController.cs` |
 | `MeditationStateChangedEvent` | `Core/P3Contracts.cs` | `Systems/CultivationSystem.cs` | `View/HudController.cs` |

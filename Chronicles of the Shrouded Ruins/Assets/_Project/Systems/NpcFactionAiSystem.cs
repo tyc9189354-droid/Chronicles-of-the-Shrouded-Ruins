@@ -7,6 +7,13 @@ using EntityId = ShroudedRuins.Core.EntityId;
 
 namespace ShroudedRuins.Systems
 {
+    public enum NpcRecoveryState
+    {
+        None = 0,
+        RetreatingToVillage = 1,
+        HealingInVillage = 2
+    }
+
     /// <summary>
     /// Pure C# NPC Faction & Liu Shen Barrier AI:
     /// - Liu Shen immediately attacks any Beast entering Stone Village protective barrier.
@@ -33,6 +40,9 @@ namespace ShroudedRuins.Systems
             public bool IsHostileToPlayer;
             public bool IsRallied;
             public float SparringRemaining;
+            public NpcRecoveryState RecoveryState;
+            public float HealTimer;
+            public float MaxHealthCached = 200f;
         }
 
         private readonly GameClock _clock;
@@ -48,12 +58,14 @@ namespace ShroudedRuins.Systems
         private Vector3 _villageGatePos = new Vector3(0f, 0f, 28f);
         private float _villageAlertGatherRadius = 68f;
         private float _villageDefenseAssistRadius = 50f;
+        private float _villageHealRadius = 14f;
         private WorldEventPhase _conspiracyPhase = WorldEventPhase.Inactive;
         private Vector3 _omenStagingPos;
         private Vector3 _assaultTargetPos;
 
         public float RallyChance { get; set; } = 0.60f;
         public float RallyRadius { get; set; } = 28f;
+        public float HealDurationSeconds { get; set; } = 10f;
 
         public NpcFactionAiSystem(GameClock clock, EventBus eventBus, GameStateStore stateStore, int? seed = null)
         {
@@ -64,6 +76,7 @@ namespace ShroudedRuins.Systems
 
             _eventBus.Subscribe<HitResolvedEvent>(OnHitResolved);
             _eventBus.Subscribe<EntityDefeatedEvent>(OnEntityDefeated);
+            _eventBus.Subscribe<NpcCriticallyInjuredEvent>(OnNpcCriticallyInjured);
             _eventBus.Subscribe<ConspiracyOmenTriggeredEvent>(OnConspiracyOmen);
             _eventBus.Subscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssault);
             _eventBus.Subscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
@@ -73,6 +86,7 @@ namespace ShroudedRuins.Systems
         {
             _eventBus.Unsubscribe<HitResolvedEvent>(OnHitResolved);
             _eventBus.Unsubscribe<EntityDefeatedEvent>(OnEntityDefeated);
+            _eventBus.Unsubscribe<NpcCriticallyInjuredEvent>(OnNpcCriticallyInjured);
             _eventBus.Unsubscribe<ConspiracyOmenTriggeredEvent>(OnConspiracyOmen);
             _eventBus.Unsubscribe<ConspiracyAssaultStartedEvent>(OnConspiracyAssault);
             _eventBus.Unsubscribe<ConspiracyResolvedEvent>(OnConspiracyResolved);
@@ -146,6 +160,7 @@ namespace ShroudedRuins.Systems
         }
 
         public bool IsNpcHostileToPlayer(EntityId id) => _npcs.TryGetValue(id, out var npc) && npc.IsHostileToPlayer;
+        public NpcRecoveryState GetRecoveryState(EntityId id) => _npcs.TryGetValue(id, out var npc) ? npc.RecoveryState : NpcRecoveryState.None;
 
         public void Tick(
             Vector3 playerPos,
@@ -153,7 +168,10 @@ namespace ShroudedRuins.Systems
             Func<EntityId, bool> isAlive,
             Func<EntityId, Vector3> getPosition,
             Action<EntityId, Vector3> moveStep,
-            Action<EntityId, EntityId> triggerAttackOnTarget)
+            Action<EntityId, EntityId> triggerAttackOnTarget,
+            Action<EntityId, float> healStep = null,
+            Func<EntityId, float> getHealth = null,
+            Func<EntityId, float> getMaxHealth = null)
         {
             float dt = _clock.CombatDeltaTime;
             if (dt <= 0f) return;
@@ -170,6 +188,49 @@ namespace ShroudedRuins.Systems
                 if (affinity < -40 && !npc.IsLiuShen)
                 {
                     Vector3 myPos = getPosition(npc.Id);
+
+                // Non-lethal normal NPCs at 1 HP retreat back to the village and heal over time
+                if (npc.RecoveryState == NpcRecoveryState.RetreatingToVillage)
+                {
+                    Vector3 toVillage = _villageCenter - myPos;
+                    toVillage.y = 0f;
+                    if (toVillage.magnitude <= _villageHealRadius || npc.IsLiuShen)
+                    {
+                        npc.RecoveryState = NpcRecoveryState.HealingInVillage;
+                        npc.HealTimer = Math.Max(0.5f, HealDurationSeconds);
+                    }
+                    else if (toVillage.sqrMagnitude > 0.001f)
+                    {
+                        moveStep?.Invoke(npc.Id, toVillage.normalized * (npc.MoveSpeed * dt));
+                    }
+                    continue;
+                }
+
+                if (npc.RecoveryState == NpcRecoveryState.HealingInVillage)
+                {
+                    npc.HealTimer -= dt;
+                    float maxHp = getMaxHealth != null ? getMaxHealth(npc.Id) : npc.MaxHealthCached;
+                    float healRate = maxHp / Math.Max(0.5f, HealDurationSeconds);
+                    healStep?.Invoke(npc.Id, healRate * dt);
+
+                    bool isFull = getHealth != null && getMaxHealth != null && getHealth(npc.Id) >= maxHp * 0.999f;
+                    if (npc.HealTimer <= 0f || isFull)
+                    {
+                        if (getHealth != null && getMaxHealth != null && getHealth(npc.Id) < maxHp)
+                        {
+                            healStep?.Invoke(npc.Id, maxHp - getHealth(npc.Id));
+                        }
+                        npc.RecoveryState = NpcRecoveryState.None;
+                        npc.HealTimer = 0f;
+                        _eventBus.Publish(new NpcHealingCompletedEvent
+                        {
+                            EntityId = npc.Id,
+                            CurrentHealth = maxHp,
+                            MaxHealth = maxHp
+                        });
+                    }
+                    continue;
+                }
                     foreach (var other in _npcs.Values)
                     {
                         if (other.Id == npc.Id || other.IsDefeated || other.IsLiuShen || other.IsRallied) continue;
@@ -208,6 +269,49 @@ namespace ShroudedRuins.Systems
                 }
 
                 Vector3 myPos = getPosition(npc.Id);
+
+                // Non-lethal normal NPCs at 1 HP retreat back to the village and heal over time
+                if (npc.RecoveryState == NpcRecoveryState.RetreatingToVillage)
+                {
+                    Vector3 toVillage = _villageCenter - myPos;
+                    toVillage.y = 0f;
+                    if (toVillage.magnitude <= _villageHealRadius || npc.IsLiuShen)
+                    {
+                        npc.RecoveryState = NpcRecoveryState.HealingInVillage;
+                        npc.HealTimer = Math.Max(0.5f, HealDurationSeconds);
+                    }
+                    else if (toVillage.sqrMagnitude > 0.001f)
+                    {
+                        moveStep?.Invoke(npc.Id, toVillage.normalized * (npc.MoveSpeed * dt));
+                    }
+                    continue;
+                }
+
+                if (npc.RecoveryState == NpcRecoveryState.HealingInVillage)
+                {
+                    npc.HealTimer -= dt;
+                    float maxHp = getMaxHealth != null ? getMaxHealth(npc.Id) : npc.MaxHealthCached;
+                    float healRate = maxHp / Math.Max(0.5f, HealDurationSeconds);
+                    healStep?.Invoke(npc.Id, healRate * dt);
+
+                    bool isFull = getHealth != null && getMaxHealth != null && getHealth(npc.Id) >= maxHp * 0.999f;
+                    if (npc.HealTimer <= 0f || isFull)
+                    {
+                        if (getHealth != null && getMaxHealth != null && getHealth(npc.Id) < maxHp)
+                        {
+                            healStep?.Invoke(npc.Id, maxHp - getHealth(npc.Id));
+                        }
+                        npc.RecoveryState = NpcRecoveryState.None;
+                        npc.HealTimer = 0f;
+                        _eventBus.Publish(new NpcHealingCompletedEvent
+                        {
+                            EntityId = npc.Id,
+                            CurrentHealth = maxHp,
+                            MaxHealth = maxHp
+                        });
+                    }
+                    continue;
+                }
 
                 // Liu Shen immediately attacks any hostile Beast or malicious NPC inside the protective barrier
                 if (npc.IsLiuShen)
@@ -497,6 +601,21 @@ namespace ShroudedRuins.Systems
             if (_npcs.TryGetValue(evt.EntityId, out var npc))
             {
                 npc.IsDefeated = true;
+            }
+        }
+
+        private void OnNpcCriticallyInjured(NpcCriticallyInjuredEvent evt)
+        {
+            if (_npcs.TryGetValue(evt.EntityId, out var npc) && !npc.IsDefeated && npc.Disposition != DispositionAlignment.Malicious)
+            {
+                npc.MaxHealthCached = Math.Max(1f, evt.MaxHealth);
+                npc.RecoveryState = npc.IsLiuShen
+                    ? NpcRecoveryState.HealingInVillage
+                    : NpcRecoveryState.RetreatingToVillage;
+                if (npc.RecoveryState == NpcRecoveryState.HealingInVillage)
+                {
+                    npc.HealTimer = Math.Max(0.5f, HealDurationSeconds);
+                }
             }
         }
 

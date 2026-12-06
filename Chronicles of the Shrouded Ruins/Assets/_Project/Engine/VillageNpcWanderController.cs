@@ -21,6 +21,7 @@ namespace ShroudedRuins.Engine
         private Vector3 _targetPos;
         private float _pauseTimer;
         private bool _hasTarget;
+        private bool _isRecovering;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureStoneVillageNpcsWander()
@@ -53,9 +54,46 @@ namespace ShroudedRuins.Engine
             _pauseTimer = Random.Range(0.5f, 2.5f);
         }
 
+        private void OnEnable()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx != null)
+            {
+                ctx.Bus.Subscribe<NpcCriticallyInjuredEvent>(OnNpcCriticallyInjured);
+                ctx.Bus.Subscribe<NpcHealingCompletedEvent>(OnNpcHealingCompleted);
+            }
+        }
+
+        private void OnDisable()
+        {
+            var ctx = GameRuntimeContext.Instance;
+            if (ctx != null)
+            {
+                ctx.Bus.Unsubscribe<NpcCriticallyInjuredEvent>(OnNpcCriticallyInjured);
+                ctx.Bus.Unsubscribe<NpcHealingCompletedEvent>(OnNpcHealingCompleted);
+            }
+        }
+
+        private void OnNpcCriticallyInjured(NpcCriticallyInjuredEvent evt)
+        {
+            if (_actorTag != null && evt.EntityId == _actorTag.Id)
+            {
+                _isRecovering = true;
+                _hasTarget = false;
+            }
+        }
+
+        private void OnNpcHealingCompleted(NpcHealingCompletedEvent evt)
+        {
+            if (_actorTag != null && evt.EntityId == _actorTag.Id)
+            {
+                _isRecovering = false;
+            }
+        }
+
         private void Update()
         {
-            if (_actorTag == null || _actorTag.Role == ActorRole.LiuShen || !_actorTag.Id.IsValid) return;
+            if (_actorTag == null || _actorTag.Role == ActorRole.LiuShen || !_actorTag.Id.IsValid || _isRecovering) return;
 
             float dt = GameRuntimeContext.Instance != null
                 ? GameRuntimeContext.Instance.Clock.CombatDeltaTime

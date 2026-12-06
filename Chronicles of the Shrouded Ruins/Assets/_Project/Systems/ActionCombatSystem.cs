@@ -23,6 +23,7 @@ namespace ShroudedRuins.Systems
             public float AttackPower;
             public float Defense;
             public int RealmLevel;
+            public bool IsNonLethalNpc;
 
             public CombatState State = CombatState.Idle;
             public float StateTimer;
@@ -60,7 +61,7 @@ namespace ShroudedRuins.Systems
             _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         }
 
-        public void RegisterActor(EntityId id, float maxHealth, float maxQi, float defense, int realmLevel = 0, float attackPower = 0f)
+        public void RegisterActor(EntityId id, float maxHealth, float maxQi, float defense, int realmLevel = 0, float attackPower = 0f, bool isNonLethalNpc = false)
         {
             if (!id.IsValid) return;
             int realm = Math.Max(0, realmLevel);
@@ -73,7 +74,8 @@ namespace ShroudedRuins.Systems
                 Qi = Math.Max(0f, maxQi),
                 AttackPower = Math.Max(0f, attackPower),
                 Defense = Math.Max(0f, defense),
-                RealmLevel = realm
+                RealmLevel = realm,
+                IsNonLethalNpc = isNonLethalNpc
             };
         }
 
@@ -269,7 +271,16 @@ namespace ShroudedRuins.Systems
                 target.RealmLevel,
                 applyRealmSuppression: hasAttacker);
 
-            target.Health = Math.Max(0f, target.Health - finalDamage);
+            bool triggeredCriticalNonLethal = false;
+            if (target.IsNonLethalNpc && finalDamage >= target.Health)
+            {
+                target.Health = 1f;
+                triggeredCriticalNonLethal = true;
+            }
+            else
+            {
+                target.Health = Math.Max(0f, target.Health - finalDamage);
+            }
 
             // No Super Armor: DirectHit interrupts even during Charging or Windup; PeriodicField never interrupts.
             bool interrupted = false;
@@ -302,7 +313,17 @@ namespace ShroudedRuins.Systems
                 Delta = -finalDamage
             });
 
-            if (target.Health <= 0f)
+            if (triggeredCriticalNonLethal)
+            {
+                _eventBus.Publish(new NpcCriticallyInjuredEvent
+                {
+                    EntityId = target.Id,
+                    AttackerId = report.AttackerId,
+                    CurrentHealth = target.Health,
+                    MaxHealth = target.MaxHealth
+                });
+            }
+            else if (target.Health <= 0f)
             {
                 _eventBus.Publish(new EntityDefeatedEvent
                 {

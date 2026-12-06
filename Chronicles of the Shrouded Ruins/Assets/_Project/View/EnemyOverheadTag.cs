@@ -43,6 +43,8 @@ namespace ShroudedRuins.View
                 ctx.Bus.Subscribe<EntityHealthChangedEvent>(OnHealthChanged);
                 ctx.Bus.Subscribe<EntityDefeatedEvent>(OnDefeated);
                 ctx.Bus.Subscribe<ActorRealmChangedEvent>(OnRealmChanged);
+                ctx.Bus.Subscribe<NpcCriticallyInjuredEvent>(OnNpcCriticallyInjured);
+                ctx.Bus.Subscribe<NpcHealingCompletedEvent>(OnNpcHealingCompleted);
             }
         }
 
@@ -53,6 +55,8 @@ namespace ShroudedRuins.View
             ctx.Bus.Unsubscribe<EntityHealthChangedEvent>(OnHealthChanged);
             ctx.Bus.Unsubscribe<EntityDefeatedEvent>(OnDefeated);
             ctx.Bus.Unsubscribe<ActorRealmChangedEvent>(OnRealmChanged);
+            ctx.Bus.Unsubscribe<NpcCriticallyInjuredEvent>(OnNpcCriticallyInjured);
+            ctx.Bus.Unsubscribe<NpcHealingCompletedEvent>(OnNpcHealingCompleted);
         }
 
         private void LateUpdate()
@@ -75,6 +79,33 @@ namespace ShroudedRuins.View
             _currentHp = 0f;
             RefreshHpVisual();
             if (_realmText != null) _realmText.text = "【已伏誅】";
+        }
+
+        private void OnNpcCriticallyInjured(NpcCriticallyInjuredEvent evt)
+        {
+            if (actorTag == null || evt.EntityId != actorTag.Id) return;
+            _currentHp = evt.CurrentHealth;
+            _maxHp = Mathf.Max(1f, evt.MaxHealth);
+            RefreshHpVisual();
+            if (_realmText != null)
+            {
+                string namePrefix = !string.IsNullOrEmpty(actorTag.DisplayName) ? $"{actorTag.DisplayName}\n" : string.Empty;
+                _realmText.text = $"{namePrefix}【負傷回城療傷】";
+            }
+        }
+
+        private void OnNpcHealingCompleted(NpcHealingCompletedEvent evt)
+        {
+            if (actorTag == null || evt.EntityId != actorTag.Id) return;
+            _currentHp = evt.CurrentHealth;
+            _maxHp = Mathf.Max(1f, evt.MaxHealth);
+            RefreshHpVisual();
+            if (_realmText != null)
+            {
+                string realmName = CultivationPathCatalog.GetRealmName(pathType, actorTag.RealmLevel);
+                string namePrefix = !string.IsNullOrEmpty(actorTag.DisplayName) ? $"{actorTag.DisplayName}\n" : string.Empty;
+                _realmText.text = $"{namePrefix}【{realmName}】";
+            }
         }
 
         private void OnRealmChanged(ActorRealmChangedEvent evt)

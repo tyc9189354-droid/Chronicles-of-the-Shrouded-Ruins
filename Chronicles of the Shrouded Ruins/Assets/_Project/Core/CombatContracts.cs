@@ -70,6 +70,21 @@ namespace ShroudedRuins.Core
         public EntityId KillerId;
     }
 
+    public struct NpcCriticallyInjuredEvent : IGameEvent
+    {
+        public EntityId EntityId;
+        public EntityId AttackerId;
+        public float CurrentHealth;
+        public float MaxHealth;
+    }
+
+    public struct NpcHealingCompletedEvent : IGameEvent
+    {
+        public EntityId EntityId;
+        public float CurrentHealth;
+        public float MaxHealth;
+    }
+
     public struct FormationPlacedEvent : IGameEvent
     {
         public EntityId OwnerId;

@@ -193,7 +193,10 @@ namespace ShroudedRuins.Engine
                                 _combatSystem.TryStartAttackOrCharge(attackerId, enemyAttackTechnique, tag != null ? tag.RealmLevel : 1);
                             }
                         }
-                    });
+                    },
+                    healStep: (id, amount) => _combatSystem.HealActor(id, amount),
+                    getHealth: id => _combatSystem.GetHealth(id),
+                    getMaxHealth: id => _combatSystem.GetMaxHealth(id));
             }
 
             UpdateHitFlashes();
@@ -334,7 +337,8 @@ namespace ShroudedRuins.Engine
                 maxQi: 100f + realm * 20f,
                 defense: ModifierPipeline.ComputeRealmDefense(realm),
                 realmLevel: realm,
-                attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
+                attackPower: ModifierPipeline.ComputeRealmAttackPower(realm),
+                isNonLethalNpc: npcActor.Disposition != DispositionAlignment.Malicious);
             _npcFactionAi.RegisterNpc(
                 npcActor.Id,
                 npcActor.NpcKey,
@@ -420,7 +424,8 @@ namespace ShroudedRuins.Engine
                         maxQi: 100f + realm * 20f,
                         defense: ModifierPipeline.ComputeRealmDefense(realm),
                         realmLevel: realm,
-                        attackPower: ModifierPipeline.ComputeRealmAttackPower(realm));
+                        attackPower: ModifierPipeline.ComputeRealmAttackPower(realm),
+                        isNonLethalNpc: actor.Disposition != DispositionAlignment.Malicious);
 
                     bool isLiuShen = actor.Role == ActorRole.LiuShen;
                     if (isLiuShen)
