@@ -522,12 +522,22 @@ namespace ShroudedRuins.Engine
 
         private (List<OriginSO> origins, List<ConstitutionSO> constitutions) ResolveOriginAndConstitutionPools()
         {
-            var origins = originPool != null && originPool.Count > 0 ? originPool : null;
-            if (origins == null)
+            var origins = new List<OriginSO>();
+            if (originPool != null)
+            {
+                for (int i = 0; i < originPool.Count; i++)
+                {
+                    if (originPool[i] != null && originPool[i].StartingEra == EraRealm.DaHuang)
+                    {
+                        origins.Add(originPool[i]);
+                    }
+                }
+            }
+            if (origins.Count == 0)
             {
                 var fallbackOrigin = ScriptableObject.CreateInstance<OriginSO>();
                 fallbackOrigin.InitializeIdentity("origin_shicun", "石村遺孤");
-                origins = new List<OriginSO> { fallbackOrigin };
+                origins.Add(fallbackOrigin);
             }
 
             var constitutions = constitutionPool != null && constitutionPool.Count > 0 ? constitutionPool : null;

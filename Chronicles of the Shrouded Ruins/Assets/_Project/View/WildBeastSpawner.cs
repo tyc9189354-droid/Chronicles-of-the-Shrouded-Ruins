@@ -101,12 +101,48 @@ namespace ShroudedRuins.View
             }
         }
 
+        private static readonly Vector2[] BiomeCenters =
+        {
+            new Vector2(145f, 115f),   // 東境・青木靈湖
+            new Vector2(-165f, 120f),  // 西境・赤焰熔岩火海
+            new Vector2(0f, 255f),     // 北境・太古雪原冰川
+            new Vector2(0f, -200f)     // 南境・百斷山荒漠遺跡
+        };
+
+        private static int ComputeSpawnRealmLevel(Vector3 pos)
+        {
+            Vector2 p2 = new Vector2(pos.x, pos.z);
+            float distFromVillage = p2.magnitude;
+            float distFactor = Mathf.Clamp01((distFromVillage - 45f) / 300f);
+
+            float minBiomeDist = float.MaxValue;
+            for (int i = 0; i < BiomeCenters.Length; i++)
+            {
+                float d = Vector2.Distance(p2, BiomeCenters[i]);
+                if (d < minBiomeDist) minBiomeDist = d;
+            }
+            float biomeCoreFactor = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 135f, minBiomeDist));
+
+            if (distFromVillage < 95f && biomeCoreFactor < 0.2f)
+            {
+                return Random.value < 0.85f ? 0 : 1;
+            }
+
+            float threat = distFactor * 0.65f + biomeCoreFactor * 0.55f;
+            return Mathf.Clamp(Mathf.RoundToInt(threat * 11f) + Random.Range(-1, 2), 0, 12);
+        }
+
         private void SpawnRandomBeast()
         {
             if (_combatLoop == null) _combatLoop = FindFirstObjectByType<CombatLoopController>();
 
             float angle = Random.Range(0f, Mathf.PI * 2f);
             float dist = Random.Range(minRadiusFromVillage, maxRadiusFromVillage);
+            // Low probability of spawning near Stone Village (< 95m)
+            if (dist < 95f && Random.value < 0.80f)
+            {
+                dist = Random.Range(105f, maxRadiusFromVillage);
+            }
             Vector3 pos = new Vector3(Mathf.Cos(angle) * dist, 1.0f, Mathf.Sin(angle) * dist);
 
             Terrain terrain = Terrain.activeTerrain;
@@ -115,7 +151,7 @@ namespace ShroudedRuins.View
                 pos.y = terrain.SampleHeight(pos) + terrain.transform.position.y + 1.05f;
             }
 
-            int realmLevel = Random.value < 0.55f ? 0 : Random.Range(1, 11); // ~55% 無境界野獸, 45% 境界凶獸
+            int realmLevel = ComputeSpawnRealmLevel(pos);
             string beastName = PickBiomeBeastName(pos);
             float scale = 0.85f + realmLevel * 0.05f;
 
